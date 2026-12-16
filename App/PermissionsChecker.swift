@@ -33,4 +33,11 @@ final class PermissionsChecker {
     static func isGranted() -> Bool {
         return AXIsProcessTrusted()
     }
+
+    /// Opens System Settings › Privacy & Security › Accessibility, where the
+    /// user flips Slab's switch.
+    static func openAccessibilitySettings() {
+        let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
+        NSWorkspace.shared.open(url)
+    }
 }
