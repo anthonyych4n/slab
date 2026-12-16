@@ -24,10 +24,9 @@ for arg in "$@"; do
   esac
 done
 
-if ! xcode-select -p >/dev/null 2>&1; then
-  echo "Install the Command Line Tools first: xcode-select --install" >&2
-  exit 1
-fi
+# shellcheck source=scripts/lib/common.sh
+source scripts/lib/common.sh
+require_command_line_tools
 
 CONFIG="${CONFIG:-release}"
 BUNDLE_ID="${BUNDLE_ID:-com.anthonychan.slab}"
@@ -35,81 +34,20 @@ OUT="${OUT:-$ROOT/build}"
 APP="$OUT/Slab.app"
 WORK="$ROOT/.build/local"
 
-# Swift sources that make up the app target (keep in sync with project.yml).
-SOURCE_DIRS=(App Core Design Layouts Overlay Settings)
-
-# KeyboardShortcuts 2.0.1 is the newest release that builds with Swift 5.9.
-# (Xcode builds resolve the version in project.yml.)
-KS_VERSION="2.0.1"
-KS="$WORK/deps-$KS_VERSION/KeyboardShortcuts"   # folder name = package identity
-
 version_of() { sed -nE "s/^[[:space:]]*$1:[[:space:]]*\"?([^\"]+)\"?[[:space:]]*$/\1/p" project.yml | head -1; }
 MARKETING_VERSION="$(version_of MARKETING_VERSION)"
 BUILD_NUMBER="$(version_of CURRENT_PROJECT_VERSION)"
 
-# 1. KeyboardShortcuts, patched for a plain SwiftPM build:
-#    - #Preview blocks need Xcode's macro plugin, so they're removed.
-#    - Its strings are copied into Slab.app/Contents/Resources and read from
-#      the main bundle. (SwiftPM would look for a resource bundle at the root
-#      of the .app, which breaks code signing.)
-if [[ ! -f "$KS/.slab-patched" ]]; then
-  echo "Fetching KeyboardShortcuts $KS_VERSION…"
-  rm -rf "$KS"
-  mkdir -p "$(dirname "$KS")"
-  if ! git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$KS_VERSION" \
-      https://github.com/sindresorhus/KeyboardShortcuts "$KS"; then
-    echo "Couldn't download KeyboardShortcuts. Check your connection and try again." >&2
-    exit 1
-  fi
-  python3 - "$KS/Sources" <<'PY'
-import pathlib, sys
-for f in pathlib.Path(sys.argv[1]).rglob("*.swift"):
-    s = f.read_text()
-    if "#Preview" not in s:
-        continue
-    out, i = [], 0
-    while (j := s.find("#Preview", i)) >= 0:
-        out.append(s[i:j])
-        k, depth = s.index("{", j), 0
-        while True:
-            depth += {"{": 1, "}": -1}.get(s[k], 0)
-            k += 1
-            if depth == 0:
-                break
-        i = k
-    out.append(s[i:])
-    f.write_text("".join(out))
-PY
-  cat > "$KS/Package.swift" <<'SWIFT'
-// swift-tools-version:5.9
-import PackageDescription
-
-let package = Package(
-	name: "KeyboardShortcuts",
-	platforms: [.macOS(.v10_15)],
-	products: [.library(name: "KeyboardShortcuts", targets: ["KeyboardShortcuts"])],
-	targets: [.target(name: "KeyboardShortcuts", exclude: ["Localization"])]
-)
-SWIFT
-  cat > "$KS/Sources/KeyboardShortcuts/_SlabLocalBundle.swift" <<'SWIFT'
-import Foundation
-
-// Slab's local build copies this package's .lproj folders into the app's
-// Resources, so its localized strings come from the main bundle.
-extension Bundle {
-	static let module = Bundle.main
-}
-SWIFT
-  touch "$KS/.slab-patched"
-fi
+# 1. KeyboardShortcuts, patched for a plain SwiftPM build (see lib/common.sh).
+prepare_keyboard_shortcuts
 
 # 2. A throwaway package that compiles the app's sources as one executable.
 PKG="$WORK/package"
 rm -rf "$PKG/Sources"
 mkdir -p "$PKG/Sources/Slab"
-for dir in "${SOURCE_DIRS[@]}"; do
+while read -r dir; do
   ln -s "$ROOT/$dir" "$PKG/Sources/Slab/$dir"
-done
+done < <(slab_source_dirs)
 cat > "$PKG/Package.swift" <<SWIFT
 // swift-tools-version:5.9
 import PackageDescription

@@ -1,0 +1,100 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      # Ad-hoc signing: CI has no Apple Developer certificate.
+      SIGNING: CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select the newest stable Xcode
+        run: |
+          xcode="$(printf '%s\n' /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: SwiftLint (strict)
+        run: scripts/lint.sh
+
+      - name: Unit tests without Xcode (scripts/test.sh)
+        run: scripts/test.sh
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Unit tests (Debug)
+        run: |
+          set -o pipefail
+          # shellcheck disable=SC2086
+          xcodebuild test -project Slab.xcodeproj -scheme Slab -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData $SIGNING -quiet
+
+      - name: Build Release (direct download)
+        run: |
+          # shellcheck disable=SC2086
+          xcodebuild build -project Slab.xcodeproj -scheme Slab -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData $SIGNING -quiet
+
+      - name: Build AppStore (Mac App Store)
+        run: |
+          # shellcheck disable=SC2086
+          xcodebuild build -project Slab.xcodeproj -scheme "Slab App Store" -configuration AppStore \
+            -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData $SIGNING -quiet
+
+      - name: App Store build is sandboxed and uses public API only
+        run: |
+          app=build/DerivedData/Build/Products/AppStore/Slab.app
+          if grep -q _AXUIElementGetWindow < <(strings "$app/Contents/MacOS/Slab"); then
+            echo "::error::The App Store build references the private _AXUIElementGetWindow."
+            exit 1
+          fi
+          if ! grep -q com.apple.security.app-sandbox < <(codesign -d --entitlements - "$app" 2>/dev/null); then
+            echo "::error::The App Store build isn't sandboxed."
+            exit 1
+          fi
+          if [ -e "$app/Contents/Helpers/slab-mcp" ]; then
+            echo "::error::The App Store build must not embed the slab-mcp helper."
+            exit 1
+          fi
+          echo "App Store build: sandboxed, public API only."
+
+      - name: Local build script (no Xcode project)
+        run: scripts/run-local.sh --no-open
+
+  web:
+    name: Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build
