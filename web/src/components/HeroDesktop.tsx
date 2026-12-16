@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useInView, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion, useInView } from "motion/react";
+import { useReducedMotion } from "./useReducedMotion";
 import { useEffect, useRef, useState } from "react";
 import { LAYOUTS, toFrame, type Layout, type Rect } from "@/lib/layouts";
 import { APPS, AppIcon, type AppKind } from "./apps";
@@ -93,7 +94,7 @@ export function HeroDesktop() {
   }, [inView, reduceMotion]);
 
   const step = placedNow >= 0 ? STEPS[placedNow] : null;
-  const previewStep = preview !== null ? STEPS[preview] : null;
+  const previewStep = !reduceMotion && preview !== null ? STEPS[preview] : null;
   const captionStep = previewStep ?? step;
 
   return (
@@ -143,7 +144,7 @@ export function HeroDesktop() {
               <motion.div
                 key={captionStep.layout.id}
                 className="glass flex items-center gap-2 rounded-full py-1.5 pr-3.5 pl-2 text-[12px] font-medium"
-                initial={{ opacity: 0, y: 6 }}
+                initial={reduceMotion ? false : { opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4, transition: { duration: 0.12 } }}
                 transition={{ duration: 0.2, ease: "easeOut" }}

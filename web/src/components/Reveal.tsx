@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "motion/react";
+import { motion } from "motion/react";
+import { useReducedMotion } from "./useReducedMotion";
 import type { ReactNode } from "react";
 
 const ease = [0.2, 0.9, 0.25, 1] as const;

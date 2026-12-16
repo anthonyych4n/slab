@@ -3,6 +3,14 @@ import { expect, test, type Page } from "@playwright/test";
 const publicURL = (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/$/, "");
 const releases = "https://github.com/anthonyych4n/slab/releases";
 
+test("reduced motion hydrates the still desktop without replacing the page", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  await page.goto("./");
+  await expect(page.locator("#top").getByText("Main + 2", { exact: true })).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
 test("the install links match the available release", async ({ page }) => {
   await page.goto("./");
   if (process.env.NEXT_PUBLIC_HAS_DMG === "true") {

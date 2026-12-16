@@ -1,6 +1,7 @@
 "use client";
 
-import { AnimatePresence, motion, useReducedMotion } from "motion/react";
+import { AnimatePresence, motion } from "motion/react";
+import { useReducedMotion } from "../useReducedMotion";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { FLYOUT_LAYOUTS, LAYOUTS, toFrame, type Layout, type Rect, type Unit } from "@/lib/layouts";
 import { APPS, AppIcon, type AppKind } from "../apps";
@@ -103,7 +104,7 @@ function flyoutHit(x: number, y: number): { layout: Layout; zoneId: string } | n
 /* ------------------------------------------------------------------ */
 
 export default function SnapDemo() {
-  const reduceMotion = useReducedMotion() ?? false;
+  const reduceMotion = useReducedMotion();
   const workRef = useRef<HTMLDivElement>(null);
   const { width: W, height: H } = useElementSize(workRef);
 
