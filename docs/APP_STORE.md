@@ -40,7 +40,7 @@ App Store Connect
 - [ ] Agreements signed (Business section)
 - [ ] App record created: macOS, name, bundle ID `com.anthonychan.slab`, SKU
 - [ ] EU trader status declared (Digital Services Act)
-- [ ] `/privacy` and `/support` pages live on the website
+- [ ] [Publish the public website](../web/README.md#public-launch) and check that `/privacy` and `/support` open without signing in
 - [ ] Privacy policy link also reachable inside the app (Guideline 5.1.1(i))
 - [ ] Metadata pasted from [metadata.md](app-store/metadata.md)
 - [ ] Screenshots uploaded (16:10, see [screenshots.md](app-store/screenshots.md))

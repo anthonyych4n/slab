@@ -4,7 +4,7 @@ import { ISSUES_URL, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Privacy Policy · Slab",
-  description: "How Slab uses Accessibility, what optional AI assistants can see, and how GitHub hosts this site.",
+  description: "How Slab uses Accessibility, what optional AI assistants can see, and how this website works.",
   alternates: { canonical: `${SITE_URL}/privacy/` },
 };
 
@@ -52,7 +52,11 @@ export default function PrivacyPage() {
 
       <DocSection title="This website">
         <p>
-          GitHub Pages hosts this site and logs visitor IP addresses for security. We don’t add analytics or ad trackers.
+          Vercel hosts the private preview. After you enter the password, a secure cookie keeps this browser signed in for
+          24 hours. Clear site data to sign out sooner. See the <DocLink href="https://vercel.com/legal/privacy-policy">Vercel Privacy Policy</DocLink>.
+        </p>
+        <p>
+          For public builds, GitHub Pages logs visitor IP addresses for security. We don’t add analytics or ad trackers.
           See the <DocLink href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</DocLink>.
         </p>
         <p>

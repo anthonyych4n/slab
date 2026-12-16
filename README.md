@@ -2,7 +2,7 @@
 
 Windows 11-style snap layouts for macOS: drag, snap, and tile your windows from the menu bar.
 
-[Try the interactive demo](https://anthonyych4n.github.io/slab/#try-it) · [Support](https://anthonyych4n.github.io/slab/support/) · [Privacy](https://anthonyych4n.github.io/slab/privacy/) · [Releases](https://github.com/anthonyych4n/slab/releases)
+[Run the interactive demo](web/README.md#develop) · [Support](https://github.com/anthonyych4n/slab/issues) · [Privacy](web/src/app/privacy/page.tsx) · [Releases](https://github.com/anthonyych4n/slab/releases)
 
 ## Run on your Mac
 
@@ -94,7 +94,7 @@ Slab runs as a menu bar app (no Dock icon). Look for the split-rectangle icon in
 
 The test script uses a small synchronous XCTest substitute on macOS 14 or newer. CI also runs the same test files under XCTest, builds the direct and sandboxed configurations and checks the embedded MCP executable. The packaging script verifies an existing local app and produces `build/Slab-local.dmg`. Keep this ad hoc image local.
 
-[Website setup](web/README.md) covers the Next.js demo and Playwright. For a quick local preview, run `cd web && npm ci && npm run dev`. The Website workflow publishes the tested static build to GitHub Pages from `main`.
+[Website setup](web/README.md) covers the Next.js demo, Playwright and password-protected Vercel previews. For a quick local preview, run `cd web && npm ci && npm run dev`. Public deployment to GitHub Pages is opt-in.
 
 [Release instructions](docs/APP_STORE.md#direct-download-developer-id--notarization) cover Developer ID signing, notarization, and GitHub Releases. The Mac App Store configuration is experimental. Its sandbox restricts the Accessibility operations Slab needs to move other apps’ windows.
 

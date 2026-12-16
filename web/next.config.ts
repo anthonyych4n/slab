@@ -1,9 +1,14 @@
 import type { NextConfig } from "next";
+import { existsSync } from "node:fs";
 
-// Project Pages lives under /slab/. A custom domain and local dev use /.
-const url = new URL(process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000");
+// Next's static exporter cannot run Proxy. Only Vercel builds install it.
+const preview = existsSync("src/proxy.ts");
+if (process.env.VERCEL && !preview) throw new Error("Missing private preview proxy");
+const domain = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+const url = new URL(preview && domain ? `https://${domain}` : process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000");
 const nextConfig: NextConfig = {
-  output: "export",
+  output: preview ? undefined : "export",
+  env: { NEXT_PUBLIC_SITE_URL: url.href },
   trailingSlash: true,
   basePath: url.pathname.replace(/\/$/, ""),
   turbopack: {
