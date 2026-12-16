@@ -23,7 +23,7 @@ on:
         required: true
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: release-${{ github.event.inputs.tag || github.ref_name }}
@@ -32,21 +32,38 @@ concurrency:
 jobs:
   release:
     runs-on: macos-15
+    permissions:
+      contents: write
     timeout-minutes: 60
     env:
       TAG: ${{ github.event.inputs.tag || github.ref_name }}
-      DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
-      DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
-      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-      NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
-      NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
-      NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Validate the release tag
+        run: |
+          if ! [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+){1,2}$ ]]; then
+            echo "::error::Use a version tag such as v1.2.3."
+            exit 1
+          fi
+          echo "VERSION=${TAG#v}" >> "$GITHUB_ENV"
+          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
+
+      - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.inputs.tag || github.ref }}
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Only publish commits merged into main
+        run: git merge-base --is-ancestor HEAD origin/main
 
       - name: Check secrets
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
         run: |
           missing=()
           for name in DEVELOPER_ID_P12_BASE64 DEVELOPER_ID_P12_PASSWORD APPLE_TEAM_ID \
@@ -58,23 +75,23 @@ jobs:
             exit 1
           fi
 
-      - name: Version from tag
-        run: |
-          version="${TAG#v}"
-          if ! [[ "$version" =~ ^[0-9]+(\.[0-9]+){1,2}$ ]]; then
-            echo "::error::Tag $TAG isn't a version like v1.2.3."
-            exit 1
-          fi
-          echo "VERSION=$version" >> "$GITHUB_ENV"
-          echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
-
       - name: Select the newest stable Xcode
         run: |
           xcode="$(printf '%s\n' /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
           sudo xcode-select -s "$xcode"
           xcodebuild -version
 
+      - name: Lint and test the tagged source
+        run: |
+          scripts/lint.sh
+          scripts/test.sh
+          brew install xcodegen
+          xcodegen generate
+
       - name: Import the Developer ID certificate
+        env:
+          DEVELOPER_ID_P12_BASE64: ${{ secrets.DEVELOPER_ID_P12_BASE64 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
         run: |
           keychain="$RUNNER_TEMP/signing.keychain-db"
           keychain_password="$(uuidgen)"
@@ -93,9 +110,9 @@ jobs:
           security find-identity -v -p codesigning "$keychain"
 
       - name: Archive
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
-          brew install xcodegen
-          xcodegen generate
           xcodebuild archive -project Slab.xcodeproj -scheme Slab -configuration Release \
             -destination 'generic/platform=macOS' -archivePath build/Slab.xcarchive \
             MARKETING_VERSION="$VERSION" CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
@@ -103,6 +120,8 @@ jobs:
             DEVELOPMENT_TEAM="$APPLE_TEAM_ID" OTHER_CODE_SIGN_FLAGS=--timestamp -quiet
 
       - name: Export the signed app
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
           cat > build/ExportOptions.plist <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
@@ -120,37 +139,44 @@ jobs:
             -exportPath build/export -exportOptionsPlist build/ExportOptions.plist
           codesign --verify --deep --strict --verbose=2 build/export/Slab.app
 
-      - name: Notarize and staple the app
+      - name: Notarize, staple and verify the app and disk image
+        env:
+          NOTARY_KEY_ID: ${{ secrets.NOTARY_KEY_ID }}
+          NOTARY_ISSUER_ID: ${{ secrets.NOTARY_ISSUER_ID }}
+          NOTARY_KEY_P8_BASE64: ${{ secrets.NOTARY_KEY_P8_BASE64 }}
         run: |
+          umask 077
           echo "$NOTARY_KEY_P8_BASE64" | base64 --decode > "$RUNNER_TEMP/AuthKey.p8"
+          umask 022
           ditto -c -k --keepParent build/export/Slab.app build/Slab.zip
-          xcrun notarytool submit build/Slab.zip --wait \
-            --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
-          xcrun stapler staple build/export/Slab.app
+          scripts/notarize.sh build/Slab.zip build/export/Slab.app
           spctl --assess --type execute --verbose build/export/Slab.app
-
-      - name: Build, sign, notarize and staple Slab.dmg
-        run: |
-          mkdir -p build/dmg
-          cp -R build/export/Slab.app build/dmg/
-          ln -s /Applications build/dmg/Applications
-          hdiutil create -volname Slab -srcfolder build/dmg -ov -format UDZO build/Slab.dmg
+          scripts/package-dmg.sh build/export/Slab.app build/Slab.dmg
           codesign --sign "Developer ID Application" --timestamp build/Slab.dmg
-          xcrun notarytool submit build/Slab.dmg --wait \
-            --key "$RUNNER_TEMP/AuthKey.p8" --key-id "$NOTARY_KEY_ID" --issuer "$NOTARY_ISSUER_ID"
-          xcrun stapler staple build/Slab.dmg
-          rm -f "$RUNNER_TEMP/AuthKey.p8"
+          scripts/notarize.sh build/Slab.dmg build/Slab.dmg
+          spctl --assess --type open --context context:primary-signature --verbose build/Slab.dmg
+          (cd build && shasum -a 256 Slab.dmg > Slab.dmg.sha256)
 
-      - name: Publish the GitHub Release
+      - name: Clean up signing files
+        if: always()
+        run: |
+          rm -f "$RUNNER_TEMP/AuthKey.p8" "$RUNNER_TEMP/cert.p12"
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+
+      - name: Publish a new GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" build/Slab.dmg --clobber
-          else
-            gh release create "$TAG" build/Slab.dmg --title "Slab $VERSION" --generate-notes --verify-tag
-          fi
+          gh release create "$TAG" build/Slab.dmg build/Slab.dmg.sha256 \
+            --title "Slab $VERSION" --generate-notes --verify-tag
 
-      - name: Clean up the keychain
-        if: always()
-        run: security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+  website:
+    needs: release
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - name: Refresh the download buttons on the production site
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run website.yml --repo "$GITHUB_REPOSITORY" --ref main

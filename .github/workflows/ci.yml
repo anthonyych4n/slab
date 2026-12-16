@@ -40,8 +40,11 @@ jobs:
 
       - name: Generate the Xcode project
         run: |
-          brew install xcodegen
+          brew install xcodegen actionlint shellcheck
+          actionlint
+          shellcheck -x scripts/*.sh scripts/lib/common.sh
           xcodegen generate
+          git diff --exit-code -- Info.plist
 
       - name: Unit tests (Debug)
         run: |
@@ -56,20 +59,27 @@ jobs:
           xcodebuild build -project Slab.xcodeproj -scheme Slab -configuration Release \
             -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData $SIGNING -quiet
 
+      - name: Verify the Release app and package a test DMG
+        run: scripts/package-dmg.sh build/DerivedData/Build/Products/Release/Slab.app
+
       - name: Build AppStore (Mac App Store)
         run: |
           # shellcheck disable=SC2086
           xcodebuild build -project Slab.xcodeproj -scheme "Slab App Store" -configuration AppStore \
             -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData $SIGNING -quiet
 
-      - name: App Store build is sandboxed and uses public API only
+      - name: Check sandbox entitlement, private window API and helper exclusion
         run: |
           app=build/DerivedData/Build/Products/AppStore/Slab.app
-          if grep -q _AXUIElementGetWindow < <(strings "$app/Contents/MacOS/Slab"); then
+          codesign --verify --strict --deep "$app"
+          strings "$app/Contents/MacOS/Slab" > "$RUNNER_TEMP/slab-symbols"
+          if grep -q _AXUIElementGetWindow "$RUNNER_TEMP/slab-symbols"; then
             echo "::error::The App Store build references the private _AXUIElementGetWindow."
             exit 1
           fi
-          if ! grep -q com.apple.security.app-sandbox < <(codesign -d --entitlements - "$app" 2>/dev/null); then
+          codesign -d --entitlements - "$app" > "$RUNNER_TEMP/entitlements.plist"
+          sandbox="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")"
+          if [[ "$sandbox" != true ]]; then
             echo "::error::The App Store build isn't sandboxed."
             exit 1
           fi
@@ -77,7 +87,8 @@ jobs:
             echo "::error::The App Store build must not embed the slab-mcp helper."
             exit 1
           fi
-          echo "App Store build: sandboxed, public API only."
 
       - name: Local build script (no Xcode project)
-        run: scripts/run-local.sh --no-open
+        run: |
+          scripts/run-local.sh --no-open
+          python3 scripts/verify-app.py build/Slab.app
