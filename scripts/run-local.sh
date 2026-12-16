@@ -2,6 +2,7 @@
 # Build Slab.app with just the Swift command-line tools (no Xcode) and run it.
 #
 #   scripts/run-local.sh             build (release) and launch
+#   scripts/run-local.sh --welcome   show onboarding again, including the permission status
 #   scripts/run-local.sh --install   build, copy to /Applications, launch from there
 #   scripts/run-local.sh --no-open   build only
 #
@@ -15,9 +16,11 @@ ROOT="$PWD"
 
 OPEN=1
 INSTALL=0
+WELCOME=0
 for arg in "$@"; do
   case "$arg" in
     --install) INSTALL=1 ;;
+    --welcome) WELCOME=1 ;;
     --no-open) OPEN=0 ;;
     -h|--help) sed -n '2,12p' "$0"; exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
@@ -63,7 +66,7 @@ let package = Package(
 )
 SWIFT
 
-echo "Building Slab $MARKETING_VERSION ($BUILD_NUMBER), $CONFIG…"
+echo "Building Slab $MARKETING_VERSION ($BUILD_NUMBER), ${CONFIG}…"
 LOG="$WORK/build.log"
 if ! swift build --package-path "$PKG" -c "$CONFIG" >"$LOG" 2>&1; then
   grep -v -E "PlatformPath|XCTest" "$LOG" >&2 || true
@@ -101,21 +104,48 @@ install -m 755 "$BIN_DIR/slab-mcp" "$APP/Contents/Helpers/slab-mcp"
 codesign --force --sign - "$APP/Contents/Helpers/slab-mcp" >/dev/null 2>&1
 
 codesign --force --sign - "$APP" >/dev/null 2>&1
-codesign --verify --strict "$APP"
+codesign --verify --deep --strict "$APP"
 echo "Built $APP"
 
-# 4. Install and launch.
+# 4. Only replace an older Slab instance with the same bundle identifier.
+if [[ $OPEN == 1 || $INSTALL == 1 ]]; then
+  while read -r pid; do
+    executable="$(ps -p "$pid" -o comm=)" || continue
+    plist="${executable%/MacOS/Slab}/Info.plist"
+    [[ -f "$plist" ]] || continue
+    [[ "$(plutil -extract CFBundleIdentifier raw "$plist")" == "$BUNDLE_ID" ]] || continue
+    kill -TERM "$pid" || continue
+    for _ in {1..30}; do
+      kill -0 "$pid" 2>/dev/null || break
+      sleep 0.1
+    done
+    if kill -0 "$pid" 2>/dev/null; then
+      echo "Please quit the previous Slab instance before relaunching." >&2
+      exit 1
+    fi
+  done < <(pgrep -x -u "$UID" Slab || true)
+fi
+
 if [[ $INSTALL == 1 ]]; then
-  pkill -x Slab 2>/dev/null && sleep 0.5 || true
-  rm -rf /Applications/Slab.app
+  if [[ -e /Applications/Slab.app ]]; then
+    existing="$(plutil -extract CFBundleIdentifier raw /Applications/Slab.app/Contents/Info.plist)"
+    if [[ "$existing" != "$BUNDLE_ID" ]]; then
+      echo "Another app is already installed at /Applications/Slab.app." >&2
+      exit 1
+    fi
+    rm -rf /Applications/Slab.app
+  fi
   ditto "$APP" /Applications/Slab.app
   APP=/Applications/Slab.app
   echo "Installed $APP"
 fi
 
 if [[ $OPEN == 1 ]]; then
-  pkill -x Slab 2>/dev/null && sleep 0.5 || true
-  open "$APP"
+  if [[ $WELCOME == 1 ]]; then
+    open "$APP" --args -isFirstLaunch YES
+  else
+    open "$APP"
+  fi
   cat <<MSG
 
 Slab is running: look for its icon in the menu bar.

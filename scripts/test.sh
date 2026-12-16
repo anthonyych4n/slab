@@ -64,6 +64,7 @@ for path in sorted(tests_dir.glob("*.swift")):
             if flt and flt not in ident:
                 continue
             if is_async:
+                print("    _skipped += 1")
                 print(f'    print("  ○ {ident} (skipped: async tests need Xcode)")')
                 continue
             call = f"try $0.{name}()" if throws else f"$0.{name}()"

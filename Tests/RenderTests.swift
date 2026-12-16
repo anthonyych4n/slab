@@ -134,7 +134,7 @@ final class RenderTests: XCTestCase {
     }
 
     func testLayoutDemo() throws {
-        try render(LayoutDemoView().environment(\._accessibilityReduceMotion, true), 400, 250)
+        try render(LayoutDemoView(), 400, 250)
     }
 
     func testMarkAndMenuBarTemplate() throws {

@@ -18,10 +18,9 @@ target_source_dirs() {
 }
 
 # Symlink each source folder of a target into a SwiftPM target folder.
-# Usage: link_target_sources <target> <dest> [skip-file...]
+# Usage: link_target_sources <target> <dest>
 link_target_sources() {
   local target="$1" dest="$2" dir
-  shift 2
   while read -r dir; do
     mkdir -p "$(dirname "$dest/$dir")"
     ln -s "$PWD/$dir" "$dest/$dir"
@@ -39,14 +38,22 @@ link_target_sources() {
 prepare_keyboard_shortcuts() {
   local version="2.0.1"
   KS="$PWD/.build/deps-$version/KeyboardShortcuts"   # folder name = package identity
-  [[ -f "$KS/.slab-patched" ]] && return 0
+  local revision
+  revision="$(awk '/^  KeyboardShortcuts:/{p=1} p && /^    revision:/{print $2; exit}' project.yml)"
+  if [[ -f "$KS/.slab-patched" && "$(git -C "$KS" rev-parse HEAD)" == "$revision" ]]; then
+    return 0
+  fi
 
-  echo "Fetching KeyboardShortcuts $version…" >&2
+  echo "Fetching KeyboardShortcuts ${version}…" >&2
   rm -rf "$KS"
   mkdir -p "$(dirname "$KS")"
   if ! git -c advice.detachedHead=false clone --quiet --depth 1 --branch "$version" \
       https://github.com/sindresorhus/KeyboardShortcuts "$KS"; then
     echo "Couldn't download KeyboardShortcuts. Check your connection and try again." >&2
+    return 1
+  fi
+  if [[ "$(git -C "$KS" rev-parse HEAD)" != "$revision" ]]; then
+    echo "KeyboardShortcuts $version does not match the revision in project.yml." >&2
     return 1
   fi
   python3 - "$KS/Sources" <<'PY'

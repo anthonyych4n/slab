@@ -28,7 +28,8 @@ packages:
   # registration and the SwiftUI Recorder view used in Settings.
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
-    from: "2.0.0"
+    # Same 2.0.1 commit as the command-line build.
+    revision: 2e5f15581fefb821d4b366e57d817be8bf12aa58
 
 targets:
   Slab:

@@ -18,7 +18,7 @@ BIN="$TOOLS/swiftlint"
 if command -v swiftlint >/dev/null 2>&1 && [[ "$(swiftlint version 2>/dev/null)" == "$VERSION" ]]; then
   BIN="$(command -v swiftlint)"
 elif [[ ! -x "$BIN" ]]; then
-  echo "Downloading SwiftLint $VERSION…" >&2
+  echo "Downloading SwiftLint ${VERSION}…" >&2
   mkdir -p "$TOOLS"
   zip="$TOOLS/portable_swiftlint.zip"
   curl -fsSL -o "$zip" "https://github.com/realm/SwiftLint/releases/download/$VERSION/portable_swiftlint.zip"

@@ -3,37 +3,36 @@ import AppKit
 @testable import Slab
 
 final class LayoutTests: XCTestCase {
+    private let visibleFrame = CGRect(x: -1512, y: 26, width: 1512, height: 900)
 
     func testZoneFrameCoversFullScreen() {
-        guard let screen = NSScreen.main else { return }
         let layout = FullScreenLayout()
         let zone = layout.zones[0]
-        let frame = layout.appKitFrame(for: zone, on: screen, gap: 0)
-        assertRectEqual(frame, screen.visibleFrame, accuracy: 1.0)
+        let frame = layout.appKitFrame(for: zone, in: visibleFrame, gap: 0)
+        assertRectEqual(frame, visibleFrame, accuracy: 1.0)
     }
 
     func testLeftRightHalvesFillScreen() {
-        guard let screen = NSScreen.main else { return }
         let layout = LeftRightHalves()
-        let leftFrame  = layout.appKitFrame(for: layout.zones[0], on: screen, gap: 0)
-        let rightFrame = layout.appKitFrame(for: layout.zones[1], on: screen, gap: 0)
+        let leftFrame  = layout.appKitFrame(for: layout.zones[0], in: visibleFrame, gap: 0)
+        let rightFrame = layout.appKitFrame(for: layout.zones[1], in: visibleFrame, gap: 0)
         let combined = leftFrame.union(rightFrame)
-        XCTAssertEqual(combined.width,  screen.visibleFrame.width,  accuracy: 1.0)
-        XCTAssertEqual(combined.height, screen.visibleFrame.height, accuracy: 1.0)
+        XCTAssertEqual(combined.width,  visibleFrame.width,  accuracy: 1.0)
+        XCTAssertEqual(combined.height, visibleFrame.height, accuracy: 1.0)
     }
 
     func testThreeColumnsFillScreen() {
-        guard let screen = NSScreen.main else { return }
         let layout = ThreeColumns()
-        let totalWidth = layout.zones.reduce(0.0) { $0 + layout.appKitFrame(for: $1, on: screen, gap: 0).width }
-        XCTAssertEqual(totalWidth, screen.visibleFrame.width, accuracy: 1.0)
+        let totalWidth = layout.zones.reduce(0.0) { $0 + layout.appKitFrame(for: $1, in: visibleFrame, gap: 0).width }
+        XCTAssertEqual(totalWidth, visibleFrame.width, accuracy: 1.0)
     }
 
     func testScreenManagerQuartzRoundtrip() {
         let rect = CGRect(x: 100, y: 200, width: 800, height: 600)
-        let quartz  = ScreenManager.toQuartz(rect)
-        let appKit  = ScreenManager.toAppKit(quartz)
+        let quartz  = ScreenManager.toQuartz(rect, primaryHeight: 1080)
+        let appKit  = ScreenManager.toAppKit(quartz, primaryHeight: 1080)
         XCTAssertEqual(appKit.origin.x, rect.origin.x, accuracy: 0.1)
+        XCTAssertEqual(appKit.origin.y, rect.origin.y, accuracy: 0.1)
         XCTAssertEqual(appKit.width,    rect.width,     accuracy: 0.1)
         XCTAssertEqual(appKit.height,   rect.height,    accuracy: 0.1)
     }

@@ -8,7 +8,7 @@ const LINKS = [
   { href: "/#features", label: "Features" },
   { href: "/#try-it", label: "Try it" },
   { href: "/#shortcuts", label: "Shortcuts" },
-  { href: "/#download", label: HAS_DMG ? "Download" : "Install" },
+  { href: "/#download", label: "Install" },
   { href: "/support", label: "Support" },
 ];
 

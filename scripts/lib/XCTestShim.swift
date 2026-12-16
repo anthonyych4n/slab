@@ -120,7 +120,7 @@ func XCTAssertEqual<T: FloatingPoint>(_ a: @autoclosure () throws -> T, _ b: @au
     _assertions += 1
     do {
         let x = try a(), y = try b()
-        if abs(x - y) > accuracy {
+        if x != y && !(abs(x - y) <= accuracy) {
             _recordFailure("XCTAssertEqual failed: (\(x)) is not equal to (\(y)) +/- (\(accuracy))\(describe(message()))", file, line)
         }
     } catch {
@@ -267,7 +267,7 @@ func _run<T: XCTestCase>(_ type: T.Type, _ name: String, _ body: (T) throws -> V
     test._runTeardownBlocks()
 
     let ms = Int(Date().timeIntervalSince(start) * 1000)
-    if let skipReason {
+    if let skipReason, _failureMessages.count == before {
         _skipped += 1
         print("  ○ \(id) (skipped: \(skipReason))")
     } else if _failureMessages.count == before {
@@ -287,6 +287,10 @@ func _finish() -> Never {
     if !_failedTests.isEmpty {
         print("Failed:")
         for id in _failedTests { print("  \(id)") }
+    }
+    if _passed + _failedTests.count == 0 {
+        print("No tests ran. Check the filter and test discovery.")
+        exit(1)
     }
     exit(_failedTests.isEmpty ? 0 : 1)
 }
