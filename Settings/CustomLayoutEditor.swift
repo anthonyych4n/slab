@@ -415,7 +415,7 @@ struct EditableZone: Identifiable {
     // Two-way accessors so the numeric inspector can edit individual axes.
     var unitX: CGFloat {
         get { unitRect.minX }
-        set { unitRect.origin.x = clamp01(newValue) }
+        set { unitRect.origin.x = min(clamp01(newValue), max(0, 1 - unitRect.width)) }
     }
     /// Distance from the top of the screen. People think top-down; the model
     /// is Y-up, so this converts both ways.
@@ -425,11 +425,11 @@ struct EditableZone: Identifiable {
     }
     var unitW: CGFloat {
         get { unitRect.width }
-        set { unitRect.size.width = clamp01(max(0.05, newValue)) }
+        set { unitRect.size.width = min(clamp01(max(0.05, newValue)), max(0, 1 - unitRect.minX)) }
     }
     var unitH: CGFloat {
         get { unitRect.height }
-        set { unitRect.size.height = clamp01(max(0.05, newValue)) }
+        set { unitRect.size.height = min(clamp01(max(0.05, newValue)), max(0, 1 - unitRect.minY)) }
     }
 }
 
@@ -442,7 +442,11 @@ struct Magnets {
 
     /// Snap `value` to the nearest target within `threshold`, or leave it.
     static func snap(_ value: CGFloat, to targets: [CGFloat], threshold: CGFloat) -> CGFloat {
-        var best = value
+        nearestTarget(to: value, in: targets, threshold: threshold) ?? value
+    }
+
+    private static func nearestTarget(to value: CGFloat, in targets: [CGFloat], threshold: CGFloat) -> CGFloat? {
+        var best: CGFloat?
         var bestDistance = threshold
         for t in targets {
             let d = abs(value - t)
@@ -457,11 +461,14 @@ struct Magnets {
     /// The offset that best snaps either edge of a span [lo, hi] (used when
     /// moving a zone: whichever edge is closer to a magnet wins).
     static func offset(lo: CGFloat, hi: CGFloat, targets: [CGFloat], threshold: CGFloat) -> CGFloat {
-        let snappedLo = snap(lo, to: targets, threshold: threshold) - lo
-        let snappedHi = snap(hi, to: targets, threshold: threshold) - hi
-        if snappedLo == 0 { return snappedHi }
-        if snappedHi == 0 { return snappedLo }
-        return abs(snappedLo) <= abs(snappedHi) ? snappedLo : snappedHi
+        let lowOffset = nearestTarget(to: lo, in: targets, threshold: threshold).map { $0 - lo }
+        let highOffset = nearestTarget(to: hi, in: targets, threshold: threshold).map { $0 - hi }
+        switch (lowOffset, highOffset) {
+        case let (low?, high?): return abs(low) <= abs(high) ? low : high
+        case let (low?, nil): return low
+        case let (nil, high?): return high
+        case (nil, nil): return 0
+        }
     }
 
     /// Hold ⌥ to drag without magnets.
