@@ -24,6 +24,7 @@ targets:
       - path: Overlay
       - path: Layouts
       - path: Settings
+      - path: Design
     resources:
       - path: Resources
     info:

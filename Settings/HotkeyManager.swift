@@ -51,6 +51,54 @@ enum HotkeyAction: String, CaseIterable, Hashable {
         }
     }
 
+    /// Section the action is listed under in Settings › Shortcuts. Sections
+    /// appear in `HotkeyGroup.allCases` order, actions in `allCases` order.
+    var group: HotkeyGroup {
+        switch self {
+        case .snapLeft, .snapRight, .snapTop, .snapBottom, .snapFull:
+            return .halves
+        case .snapTopLeft, .snapTopRight, .snapBotLeft, .snapBotRight:
+            return .quarters
+        case .openPicker, .unsnap, .restoreGroup:
+            return .tools
+        }
+    }
+
+    /// The screen region this action snaps to, as a Y-up unit rect (same
+    /// convention as `LayoutZone.unitRect`). Settings draws it as a glyph.
+    /// nil for actions that aren't a fixed region; those use `symbolName`.
+    var regionUnitRect: CGRect? {
+        switch self {
+        case .snapLeft:     return CGRect(x: 0,   y: 0,   width: 0.5, height: 1)
+        case .snapRight:    return CGRect(x: 0.5, y: 0,   width: 0.5, height: 1)
+        case .snapTop:      return CGRect(x: 0,   y: 0.5, width: 1,   height: 0.5)
+        case .snapBottom:   return CGRect(x: 0,   y: 0,   width: 1,   height: 0.5)
+        case .snapTopLeft:  return CGRect(x: 0,   y: 0.5, width: 0.5, height: 0.5)
+        case .snapTopRight: return CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5)
+        case .snapBotLeft:  return CGRect(x: 0,   y: 0,   width: 0.5, height: 0.5)
+        case .snapBotRight: return CGRect(x: 0.5, y: 0,   width: 0.5, height: 0.5)
+        case .snapFull:     return CGRect(x: 0,   y: 0,   width: 1,   height: 1)
+        case .openPicker, .unsnap, .restoreGroup:
+            return nil
+        }
+    }
+
+    /// SF Symbol for actions without a region.
+    var symbolName: String {
+        switch self {
+        case .openPicker:   return "square.grid.2x2"
+        case .unsnap:       return "arrow.uturn.backward"
+        case .restoreGroup: return "rectangle.3.group"
+        default:            return "macwindow"
+        }
+    }
+
+    /// The current binding as text ("⌃⌥L"), or nil if unbound.
+    @MainActor
+    var shortcutDescription: String? {
+        KeyboardShortcuts.getShortcut(for: shortcutName)?.description
+    }
+
     /// Label shown in the Preferences UI.
     var displayName: String {
         switch self {
@@ -66,6 +114,19 @@ enum HotkeyAction: String, CaseIterable, Hashable {
         case .openPicker:   return "Open Layout Picker"
         case .unsnap:       return "Unsnap"
         case .restoreGroup: return "Restore Last Snap Group"
+        }
+    }
+}
+
+/// Sections of Settings › Shortcuts, in display order.
+enum HotkeyGroup: String, CaseIterable {
+    case halves, quarters, tools
+
+    var title: String {
+        switch self {
+        case .halves:   return "Halves & Full Screen"
+        case .quarters: return "Quarters"
+        case .tools:    return "Tools"
         }
     }
 }

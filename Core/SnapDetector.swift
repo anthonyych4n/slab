@@ -149,7 +149,7 @@ final class SnapDetector {
         // hot-zone and the chooser, so the user can drag from edge into
         // flyout in one motion.
         if let anchor = hit.flyoutAnchor {
-            flyoutWindow.show(on: screen, anchor: anchor, cursor: akPt)
+            flyoutWindow.show(on: screen, anchor: anchor, cursor: akPt, window: window)
         } else if !overFlyoutSticky, flyoutWindow.isVisible {
             // Cursor wandered off the triggering edge and out of the flyout's
             // sticky region. Apply a small close-delay to absorb jitter — if
@@ -166,14 +166,14 @@ final class SnapDetector {
         if let fHit = flyoutWindow.zoneAt(screenPoint: akPt) {
             flyoutWindow.updateHover(screenPoint: akPt)
             let zoneQuartz = fHit.layout.quartzFrame(for: fHit.zone, on: screen)
-            previewWindow.show(at: ScreenManager.toAppKit(zoneQuartz), animated: true)
+            previewWindow.show(at: ScreenManager.toAppKit(zoneQuartz), animated: true, window: window)
             state = .inFlyoutZone(window: window, hit: fHit, screen: screen, frame: zoneQuartz)
             return
         }
         flyoutWindow.updateHover(screenPoint: akPt)
 
         if hit.zone != .none, let frame = ScreenManager.frame(for: hit.zone, on: screen) {
-            previewWindow.show(at: ScreenManager.toAppKit(frame), animated: true)
+            previewWindow.show(at: ScreenManager.toAppKit(frame), animated: true, window: window)
             state = .inEdgeZone(window: window, zone: hit.zone, screen: screen)
             return
         }

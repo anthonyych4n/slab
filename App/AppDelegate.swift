@@ -57,19 +57,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
 
     private func handleHotkeyAction(_ action: HotkeyAction) {
         guard let wm = windowManager else { return }
-        switch action {
-        case .snapLeft:     wm.snapFrontmost(to: .leftHalf)
-        case .snapRight:    wm.snapFrontmost(to: .rightHalf)
-        case .snapTop:      wm.snapFrontmost(to: .topHalf)
-        case .snapBottom:   wm.snapFrontmost(to: .bottomHalf)
-        case .snapTopLeft:  wm.snapFrontmost(to: .topLeft)
-        case .snapTopRight: wm.snapFrontmost(to: .topRight)
-        case .snapBotLeft:  wm.snapFrontmost(to: .bottomLeft)
-        case .snapBotRight: wm.snapFrontmost(to: .bottomRight)
-        case .snapFull:     wm.snapFrontmost(to: .full)
-        case .openPicker:   showLayoutPicker()
-        case .unsnap:       wm.unsnapFrontmost()
-        case .restoreGroup: wm.groupStore.restoreLast(using: wm)
+        // Window operations live in Core (WindowActions.swift); only actions
+        // that open Slab UI are handled here.
+        if !wm.perform(action), action == .openPicker {
+            showLayoutPicker()
         }
     }
 

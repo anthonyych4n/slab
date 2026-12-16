@@ -138,7 +138,14 @@ final class WindowManager {
     }
 
     private func frontmostWindow() -> WindowInfo? {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        focusedWindow(of: NSWorkspace.shared.frontmostApplication)
+    }
+
+    /// The focused window of a specific app. The menu bar popover uses this
+    /// with the app that was frontmost before the popover opened, because by
+    /// the time you click a zone Slab itself is the frontmost app.
+    func focusedWindow(of app: NSRunningApplication?) -> WindowInfo? {
+        guard let app else { return nil }
         let pid = app.processIdentifier
         let axApp = AXUIElementCreateApplication(pid)
         var winRef: CFTypeRef?
