@@ -17,6 +17,9 @@ export function Footer() {
               <Link href="/#features" className="hover:text-fg">Features</Link>
             </li>
             <li>
+              <Link href="/#mcp" className="hover:text-fg">MCP</Link>
+            </li>
+            <li>
               <Link href="/#layouts" className="hover:text-fg">Layouts</Link>
             </li>
             <li>

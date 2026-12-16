@@ -1,3 +1,4 @@
+import { AssistantDemo } from "@/components/AssistantDemo";
 import { SITE_URL } from "@/lib/site";
 import { Download } from "@/components/Download";
 import { FAQ } from "@/components/FAQ";
@@ -25,6 +26,7 @@ export default function Home() {
         <Hero />
         <Features />
         <TryIt />
+        <AssistantDemo />
         <LayoutsGallery />
         <Shortcuts />
         <Download />
