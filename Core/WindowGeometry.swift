@@ -43,11 +43,11 @@ enum WindowGeometry {
         // keep a usable minimum, centred on the zone.
         let minW = min(minimumGappedSide, raw.width)
         let minH = min(minimumGappedSide, raw.height)
-        if r.width < minW {
+        if r.size.width < minW {
             r.origin.x = raw.midX - minW / 2
             r.size.width = minW
         }
-        if r.height < minH {
+        if r.size.height < minH {
             r.origin.y = raw.midY - minH / 2
             r.size.height = minH
         }
