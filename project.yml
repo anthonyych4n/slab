@@ -7,9 +7,25 @@ options:
   createIntermediateGroups: true
   groupSortPosition: top
 
+# Debug   – local development and unit tests.
+# Release – direct download (Developer ID, notarized, not sandboxed).
+# AppStore – Mac App Store (sandboxed, public API only; defines APP_STORE).
+configs:
+  Debug: debug
+  Release: release
+  AppStore: release
+
+settings:
+  base:
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.9"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    DEAD_CODE_STRIPPING: true
+
 packages:
   # Used to be soffes/HotKey, but KeyboardShortcuts bundles both global
-  # registration and the SwiftUI Recorder view used in Preferences.
+  # registration and the SwiftUI Recorder view used in Settings.
   KeyboardShortcuts:
     url: https://github.com/sindresorhus/KeyboardShortcuts
     from: "2.0.0"
@@ -25,32 +41,39 @@ targets:
       - path: Layouts
       - path: Settings
       - path: Design
-    resources:
       - path: Resources
     info:
       path: Info.plist
       properties:
-        LSUIElement: true
-        NSPrincipalClass: NSApplication
         CFBundleName: Slab
         CFBundleDisplayName: Slab
-        NSAccessibilityUsageDescription: "Slab needs Accessibility access to move and resize windows."
-        NSHumanReadableCopyright: "© 2026 Anthony Chan"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSApplicationCategoryType: public.app-category.productivity
+        LSUIElement: true
         LSMinimumSystemVersion: "13.0"
+        NSPrincipalClass: NSApplication
+        NSHumanReadableCopyright: "© 2026 Anthony Chan"
+        ITSAppUsesNonExemptEncryption: false
         NSSupportsAutomaticTermination: false
         NSSupportsSuddenTermination: false
-    entitlements:
-      path: Slab.entitlements
-      properties:
-        com.apple.security.app-sandbox: false
-        com.apple.security.automation.apple-events: true
     settings:
-      PRODUCT_BUNDLE_IDENTIFIER: com.anthonychan.slab
-      SWIFT_VERSION: "5.9"
-      MACOSX_DEPLOYMENT_TARGET: "13.0"
-      CODE_SIGN_STYLE: Automatic
-      ENABLE_HARDENED_RUNTIME: true
-      ENABLE_PREVIEWS: "NO"
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.anthonychan.slab
+        PRODUCT_NAME: Slab
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: Slab.entitlements
+        ENABLE_HARDENED_RUNTIME: true
+        ENABLE_PREVIEWS: "NO"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: true
+      configs:
+        Debug:
+          # Lets the unit-test bundle load into the app it's hosted by.
+          ENABLE_HARDENED_RUNTIME: false
+        AppStore:
+          CODE_SIGN_ENTITLEMENTS: Slab-AppStore.entitlements
+          SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_STORE"
     dependencies:
       - package: KeyboardShortcuts
 
@@ -62,4 +85,39 @@ targets:
     dependencies:
       - target: Slab
     settings:
-      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      base:
+        GENERATE_INFOPLIST_FILE: true
+        PRODUCT_BUNDLE_IDENTIFIER: com.anthonychan.slab.tests
+
+schemes:
+  Slab:
+    build:
+      targets:
+        Slab: all
+        SlabTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - SlabTests
+    profile:
+      config: Release
+    analyze:
+      config: Debug
+    archive:
+      config: Release
+
+  Slab App Store:
+    build:
+      targets:
+        Slab: all
+    run:
+      config: AppStore
+    profile:
+      config: AppStore
+    analyze:
+      config: AppStore
+    archive:
+      config: AppStore

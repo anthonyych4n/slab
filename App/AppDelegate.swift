@@ -11,6 +11,10 @@ class AppDelegate: NSObject, NSApplicationDelegate {
     private var layoutPickerWindow: LayoutPickerWindow?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        // Unit tests run inside the app as their host. Don't start Slab for
+        // real there: no menu bar item, onboarding or permission polling.
+        if Self.isHostingUnitTests { return }
+
         NSApp.setActivationPolicy(.accessory)
 
         menuBarController = MenuBarController()
@@ -29,6 +33,13 @@ class AppDelegate: NSObject, NSApplicationDelegate {
             OnboardingController.show()
             Defaults.isFirstLaunch = false
         }
+    }
+
+    private static var isHostingUnitTests: Bool {
+        let env = ProcessInfo.processInfo.environment
+        return env["XCTestConfigurationFilePath"] != nil
+            || env["XCTestBundlePath"] != nil
+            || NSClassFromString("XCTestCase") != nil
     }
 
     func applicationWillTerminate(_ notification: Notification) {

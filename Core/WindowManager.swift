@@ -345,6 +345,13 @@ final class WindowManager {
     }
 }
 
+#if APP_STORE
+/// The Mac App Store build uses public API only, so there's no way to read
+/// an AX window's CGWindowID; callers fall back to frame/title matching.
+enum AXWindowID {
+    static func of(_ axWin: AXUIElement) -> CGWindowID? { nil }
+}
+#else
 /// Maps an AX window to its CGWindowID with `_AXUIElementGetWindow`, the
 /// private call every macOS window manager uses for this (there's no public
 /// equivalent). Looked up at runtime, so if it ever disappears the lookup
@@ -365,3 +372,4 @@ enum AXWindowID {
         return id
     }
 }
+#endif
