@@ -214,6 +214,9 @@ private struct SettingLabel: View {
 private struct GeneralPane: View {
     @AppStorage("snapOnDragEnabled") private var snapOnDrag = true
     @AppStorage("hotZoneThreshold") private var threshold: Double = 20
+    @AppStorage("restoreSizeOnDragOut") private var restoreOnDragOut = true
+    @AppStorage("cycleSizesOnRepeat") private var cycleSizes = true
+    @AppStorage("windowGap") private var gap: Double = 0
     @State private var launchAtLogin = Defaults.launchAtLogin
     @State private var trusted = AXIsProcessTrusted()
     @State private var backupError: String?
@@ -242,7 +245,7 @@ private struct GeneralPane: View {
                     }
                     HStack(spacing: 14) {
                         VStack(spacing: 2) {
-                            Slider(value: $threshold, in: 20...48, step: 2)
+                            Slider(value: $threshold, in: Defaults.hotZoneRange.asDoubles, step: 2)
                                 .accessibilityLabel("Edge sensitivity")
                             HStack {
                                 Text("Precise")
@@ -258,6 +261,45 @@ private struct GeneralPane: View {
                 }
                 .disabled(!snapOnDrag)
                 .opacity(snapOnDrag ? 1 : 0.5)
+
+                Toggle(isOn: $restoreOnDragOut) {
+                    SettingLabel("Restore size when dragged away",
+                                 detail: "A snapped window gets its earlier size back as soon as you drag it out.")
+                }
+                .disabled(!snapOnDrag)
+            }
+
+            Section("Windows") {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .firstTextBaseline) {
+                        SettingLabel("Window gaps",
+                                     detail: "Space between snapped windows and around the screen edges.")
+                        Spacer()
+                        Text(gap == 0 ? "None" : "\(Int(gap)) pt")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                    }
+                    HStack(spacing: 14) {
+                        VStack(spacing: 2) {
+                            Slider(value: $gap, in: Defaults.windowGapRange.asDoubles, step: 2)
+                                .accessibilityLabel("Window gaps")
+                            HStack {
+                                Text("Edge to edge")
+                                Spacer()
+                                Text("Roomy")
+                            }
+                            .font(Theme.Typeface.caption)
+                            .foregroundStyle(.secondary)
+                        }
+                        GapPreview(gap: gap)
+                            .frame(width: 64, height: 40)
+                    }
+                }
+
+                Toggle(isOn: $cycleSizes) {
+                    SettingLabel("Cycle sizes on repeat",
+                                 detail: "Press a half-screen shortcut again to switch between ½, ⅓ and ⅔.")
+                }
             }
 
             Section("System") {
@@ -277,9 +319,10 @@ private struct GeneralPane: View {
             }
         }
         .onAppear {
-            // The detector never uses less than 20 pt, so older stored values
-            // below that are lifted to what actually happens.
-            if threshold < 20 { threshold = 20 }
+            // Slab clamps the stored value to this range when it reads it, so
+            // show what actually happens for values saved by older versions.
+            let range = Defaults.hotZoneRange.asDoubles
+            threshold = min(max(threshold, range.lowerBound), range.upperBound)
         }
         .onReceive(poll) { _ in trusted = AXIsProcessTrusted() }
         .alert("That didn't work",
@@ -352,7 +395,7 @@ private struct HotZonePreview: View {
 
     var body: some View {
         GeometryReader { geo in
-            let band = max(2, CGFloat(threshold / 48) * geo.size.width * 0.18)
+            let band = max(2, CGFloat(threshold) / Defaults.hotZoneRange.upperBound * geo.size.width * 0.18)
             ZStack(alignment: .topLeading) {
                 Color.primary.opacity(0.07)
                 Rectangle()
@@ -375,6 +418,43 @@ private struct HotZonePreview: View {
         .animation(Theme.Motion.snappy, value: threshold)
         .accessibilityHidden(true)
     }
+}
+
+/// A little screen tiled "Main + 2" with the chosen window gap, scaled down.
+/// At zero gap the windows still show a hairline so they read as separate.
+private struct GapPreview: View {
+    let gap: Double
+
+    var body: some View {
+        let g = CGFloat(gap) / Defaults.windowGapRange.upperBound * 6
+        let spacing = max(g, 1)
+        let tileRadius = max(1.5, 5 - g)
+        HStack(spacing: spacing) {
+            tile(tileRadius)
+            VStack(spacing: spacing) {
+                tile(tileRadius)
+                tile(tileRadius)
+            }
+        }
+        .padding(g)
+        .background(Color.primary.opacity(0.07))
+        .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 5, style: .continuous)
+                .strokeBorder(Color.primary.opacity(0.12), lineWidth: 0.5)
+        )
+        .animation(Theme.Motion.snappy, value: gap)
+        .accessibilityHidden(true)
+    }
+
+    private func tile(_ radius: CGFloat) -> some View {
+        RoundedRectangle(cornerRadius: radius, style: .continuous)
+            .fill(Color.accentColor.opacity(0.55))
+    }
+}
+
+private extension ClosedRange where Bound == CGFloat {
+    var asDoubles: ClosedRange<Double> { Double(lowerBound)...Double(upperBound) }
 }
 
 // MARK: - Shortcuts

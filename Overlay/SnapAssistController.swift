@@ -134,13 +134,8 @@ final class SnapAssistPickerWindow: NSPanel {
         self.screenRef  = screen
         self.candidates = candidates
 
-        let v = screen.visibleFrame
-        let zoneRect = NSRect(
-            x: v.minX + zone.unitRect.minX * v.width,
-            y: v.minY + zone.unitRect.minY * v.height,
-            width:  zone.unitRect.width  * v.width,
-            height: zone.unitRect.height * v.height
-        )
+        // The zone as the window will actually fill it, window gaps included.
+        let zoneRect = layout.appKitFrame(for: zone, on: screen)
 
         // Sized to the zone it fills, within limits: big enough for a few
         // rows of tiles, never so big it hides the zone it's offering to fill.
