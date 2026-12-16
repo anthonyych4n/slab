@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { BulletList, Code, CodeBlock, DocLink, DocPage, DocSection } from "@/components/DocPage";
-import { BUNDLE_ID, ISSUES_URL, MIN_MACOS } from "@/lib/site";
+import { BUNDLE_ID, ISSUES_URL, MIN_MACOS, SITE_URL } from "@/lib/site";
 
 export const metadata: Metadata = {
   title: "Support · Slab",
   description: "Get help with Slab: system requirements, troubleshooting snapping and shortcuts, and how to uninstall.",
-  alternates: { canonical: "/support" },
+  alternates: { canonical: `${SITE_URL}/support/` },
 };
 
 export default function SupportPage() {
@@ -14,7 +14,7 @@ export default function SupportPage() {
       <DocSection id="help" title="Get help">
         <p>
           The best place to ask a question, report a bug or suggest a feature is{" "}
-          <DocLink href={ISSUES_URL}>GitHub Issues</DocLink>. Please include your macOS version and what you expected to happen.
+          <DocLink href={ISSUES_URL}>GitHub Issues</DocLink>. Include your macOS version and what you expected to happen. Remove private window titles and document names before posting.
         </p>
         <p>
           Quick answers are in the <DocLink href="/#faq">FAQ</DocLink>.
@@ -43,6 +43,14 @@ export default function SupportPage() {
         <p>
           Another app may be using the same key combination. Change either one: in Slab, open Settings › Shortcuts and record a new
           shortcut. Also check that Slab is running (its icon is in the menu bar) and that the permission above is on.
+        </p>
+      </DocSection>
+
+      <DocSection id="assistants" title="Connecting an AI assistant">
+        <p>
+          Open Settings › AI Assistants, turn on access and copy the setup for your client. Keep Slab running and check for
+          “Listening”. The <DocLink href="https://github.com/anthonyych4n/slab/blob/main/docs/MCP.md">Slab MCP guide</DocLink>{" "}
+          covers the tools and what they can see.
         </p>
       </DocSection>
 

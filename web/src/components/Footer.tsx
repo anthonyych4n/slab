@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DOWNLOAD_URL, GITHUB_URL } from "@/lib/site";
+import { RELEASES_URL, GITHUB_URL } from "@/lib/site";
 import { SlabMark } from "./SlabMark";
 
 export function Footer() {
@@ -29,7 +29,7 @@ export function Footer() {
               <Link href="/privacy" className="hover:text-fg">Privacy</Link>
             </li>
             <li>
-              <a href={DOWNLOAD_URL} className="hover:text-fg">Releases</a>
+              <a href={RELEASES_URL} className="hover:text-fg">Releases</a>
             </li>
             <li>
               <a href={GITHUB_URL} className="hover:text-fg">GitHub</a>

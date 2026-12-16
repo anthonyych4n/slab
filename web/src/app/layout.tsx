@@ -13,9 +13,11 @@ export const metadata: Metadata = {
     description: SITE_DESCRIPTION,
     type: "website",
     siteName: "Slab",
+    images: [{ url: `${SITE_URL}/social.png`, width: 1200, height: 630, alt: SITE_TITLE }],
   },
   twitter: {
     card: "summary_large_image",
+    images: [`${SITE_URL}/social.png`],
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
   },

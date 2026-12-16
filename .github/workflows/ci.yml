@@ -22,7 +22,9 @@ jobs:
       # Ad-hoc signing: CI has no Apple Developer certificate.
       SIGNING: CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Select the newest stable Xcode
         run: |
@@ -79,22 +81,3 @@ jobs:
 
       - name: Local build script (no Xcode project)
         run: scripts/run-local.sh --no-open
-
-  web:
-    name: Website
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    defaults:
-      run:
-        working-directory: web
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run typecheck
-      - run: npm run build

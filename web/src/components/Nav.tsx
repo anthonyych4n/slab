@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DOWNLOAD_URL, GITHUB_URL } from "@/lib/site";
+import { DOWNLOAD_URL, GITHUB_URL, HAS_DMG } from "@/lib/site";
 import { ButtonLink } from "./Button";
 import { GitHubIcon } from "./icons";
 import { SlabMark } from "./SlabMark";
@@ -8,7 +8,7 @@ const LINKS = [
   { href: "/#features", label: "Features" },
   { href: "/#try-it", label: "Try it" },
   { href: "/#shortcuts", label: "Shortcuts" },
-  { href: "/#download", label: "Download" },
+  { href: "/#download", label: HAS_DMG ? "Download" : "Install" },
   { href: "/support", label: "Support" },
 ];
 
@@ -38,7 +38,7 @@ export function Nav() {
             <GitHubIcon className="size-5" />
           </a>
           <ButtonLink href={DOWNLOAD_URL} size="md">
-            Download
+            {HAS_DMG ? "Download" : "Get Slab"}
           </ButtonLink>
         </div>
       </nav>

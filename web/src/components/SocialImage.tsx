@@ -1,10 +1,7 @@
 import { ImageResponse } from "next/og";
 import { LAYOUTS, toFrame } from "@/lib/layouts";
 
-export const alt = "Slab: Windows 11-style snap layouts for macOS";
-export const size = { width: 1200, height: 630 };
-export const contentType = "image/png";
-
+const size = { width: 1200, height: 630 };
 const ACCENT = "#007aff";
 
 function Mark({ s }: { s: number }) {
@@ -36,7 +33,7 @@ function Mark({ s }: { s: number }) {
   );
 }
 
-export default function OpengraphImage() {
+export default function SocialImage() {
   const W = 470;
   const H = 300;
   const gap = 10;

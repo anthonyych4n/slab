@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { DOWNLOAD_URL, GITHUB_URL } from "@/lib/site";
+import { GITHUB_URL } from "@/lib/site";
 import { ChevronIcon } from "./icons";
 import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
@@ -21,21 +21,18 @@ const QUESTIONS: { q: string; a: React.ReactNode }[] = [
   },
   {
     q: "Which versions of macOS are supported?",
-    a: "macOS 13 Ventura or later. Building from source needs Xcode 15 or later.",
+    a: "macOS 13 Ventura or later. You can build it with Apple’s Command Line Tools and Swift 5.9 or later.",
   },
   {
-    q: "Is it free?",
+    q: "Can I use Slab with an AI assistant?",
     a: (
       <>
-        Slab is free to download from{" "}
-        <a href={DOWNLOAD_URL} className="font-medium text-accent-text hover:underline">
-          GitHub Releases
-        </a>
-        . The source code is also on{" "}
-        <a href={GITHUB_URL} className="font-medium text-accent-text hover:underline">
-          GitHub
-        </a>
-        .
+        Yes. Open Settings › AI Assistants and enable access to let a local client like Codex or Claude Code arrange windows,
+        launch apps and open web links. Access is off by default. See the{" "}
+        <a href={`${GITHUB_URL}/blob/main/docs/MCP.md`} className="font-medium text-accent-text hover:underline">
+          setup guide
+        </a>{" "}
+        for permissions and examples.
       </>
     ),
   },
@@ -43,7 +40,7 @@ const QUESTIONS: { q: string; a: React.ReactNode }[] = [
     q: "Does Slab collect any data?",
     a: (
       <>
-        No. Slab has no account, analytics or tracking, and it makes no network requests of its own. Read the{" "}
+        Slab has no account, analytics or tracking. Optional AI clients can read window titles and may send them to their providers. Read the{" "}
         <Link href="/privacy" className="font-medium text-accent-text hover:underline">
           privacy policy
         </Link>

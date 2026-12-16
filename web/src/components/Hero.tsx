@@ -1,4 +1,4 @@
-import { APP_STORE_URL, DOWNLOAD_URL, GITHUB_URL, MIN_MACOS } from "@/lib/site";
+import { APP_STORE_URL, DOWNLOAD_URL, GITHUB_URL, HAS_DMG, MIN_MACOS } from "@/lib/site";
 import { ButtonLink } from "./Button";
 import { HeroDesktop } from "./HeroDesktop";
 import { DownloadIcon, GitHubIcon } from "./icons";
@@ -32,8 +32,8 @@ export function Hero() {
           <div className="hero-in mt-9 flex flex-col items-center justify-center gap-3 sm:flex-row sm:items-start" style={{ animationDelay: "240ms" }}>
             <div className="flex flex-col items-center gap-2">
               <ButtonLink href={DOWNLOAD_URL} className="pr-5.5 pl-4.5">
-                <DownloadIcon className="size-5" />
-                Download for macOS
+                {HAS_DMG ? <DownloadIcon className="size-5" /> : <GitHubIcon className="size-5" />}
+                {HAS_DMG ? "Download for macOS" : "Build from source"}
               </ButtonLink>
               <span className="text-[13px] text-subtle">{MIN_MACOS}</span>
             </div>
@@ -42,9 +42,8 @@ export function Hero() {
                 Mac App Store
               </ButtonLink>
             )}
-            <ButtonLink href={GITHUB_URL} variant="secondary" className="pr-5.5 pl-4.5">
-              <GitHubIcon className="size-[18px]" />
-              View on GitHub
+            <ButtonLink href={HAS_DMG ? GITHUB_URL : "/#try-it"} variant="secondary" className="px-5">
+              {HAS_DMG ? "View on GitHub" : "Try the demo"}
             </ButtonLink>
           </div>
         </div>

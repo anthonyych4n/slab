@@ -1,4 +1,4 @@
-import { APP_STORE_URL, DOWNLOAD_URL, GITHUB_URL, MIN_MACOS } from "@/lib/site";
+import { APP_STORE_URL, DOWNLOAD_URL, GITHUB_URL, HAS_DMG, MIN_MACOS, RELEASES_URL } from "@/lib/site";
 import { ButtonLink } from "./Button";
 import { CopyButton } from "./CopyButton";
 import { CheckIcon, DownloadIcon } from "./icons";
@@ -6,11 +6,9 @@ import { Reveal } from "./Reveal";
 import { SlabMark } from "./SlabMark";
 
 const BUILD_STEPS = [
-  "brew install xcodegen",
   "git clone https://github.com/anthonyych4n/slab.git",
   "cd slab",
-  "xcodegen generate",
-  "open Slab.xcodeproj",
+  "./scripts/run-local.sh",
 ];
 
 export function Download() {
@@ -29,13 +27,15 @@ export function Download() {
               Get Slab for your Mac.
             </h2>
             <p className="mt-3 max-w-md text-[17px] leading-relaxed text-muted">
-              Free to download. Install it, grant Accessibility access once, and start dragging.
+              {HAS_DMG
+                ? "Open the disk image, drag Slab into Applications, then launch it from there."
+                : "You can build Slab on your Mac today. The signed disk image will appear here after Apple notarizes the release."}
             </p>
             <div className="mt-8 flex flex-col gap-2">
               <div className="flex flex-wrap gap-3">
-                <ButtonLink href={DOWNLOAD_URL} className="pr-5.5 pl-4.5">
-                  <DownloadIcon className="size-5" />
-                  Download for macOS
+                <ButtonLink href={HAS_DMG ? DOWNLOAD_URL : RELEASES_URL} className="pr-5.5 pl-4.5">
+                  {HAS_DMG && <DownloadIcon className="size-5" />}
+                  {HAS_DMG ? "Download for macOS" : "Check GitHub Releases"}
                 </ButtonLink>
                 {APP_STORE_URL && (
                   <ButtonLink href={APP_STORE_URL} variant="secondary" className="px-5">
@@ -43,7 +43,6 @@ export function Download() {
                   </ButtonLink>
                 )}
               </div>
-              <span className="text-[13px] text-subtle">{MIN_MACOS} · from GitHub Releases</span>
             </div>
             <ul className="mt-auto grid gap-2.5 pt-10 text-[15px]">
               <li className="flex gap-2.5">
@@ -64,7 +63,7 @@ export function Download() {
           <div className="flex h-full flex-col rounded-[28px] bg-raised p-8 shadow-card sm:p-10">
             <h3 className="text-[22px] font-semibold tracking-[-0.015em]">Build from source</h3>
             <p className="mt-2 text-[15px] leading-relaxed text-muted">
-              Slab uses XcodeGen, so the Xcode project isn&apos;t checked in. You&apos;ll need Xcode 15 or later.
+              Use a Mac with Apple’s Command Line Tools and Swift 5.9 or later. To install the tools, run <code>xcode-select --install</code> first.
             </p>
             <div className="relative mt-6 rounded-[16px] bg-[#1c1c1e] text-[13px] leading-[1.9] text-white/90 shadow-[inset_0_0_0_0.5px_rgb(255_255_255/0.08)]">
               <div className="absolute top-1.5 right-1.5">
@@ -82,8 +81,7 @@ export function Download() {
               </pre>
             </div>
             <p className="mt-5 text-[15px] leading-relaxed text-muted">
-              Then build and run the <strong className="font-semibold text-fg">Slab</strong> scheme. Swift Package Manager fetches the one
-              dependency on the first build. Pick your own signing team under Signing &amp; Capabilities if Xcode asks.
+              The script builds and opens Slab. Look for the split rectangle in your menu bar. To reopen the same build, run <code>open build/Slab.app</code>.
             </p>
             <a href={GITHUB_URL} className="mt-auto self-start pt-6 text-[15px] font-medium text-accent-text hover:underline">
               Read the full README on GitHub

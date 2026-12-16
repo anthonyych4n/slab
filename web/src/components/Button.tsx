@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { ReactNode } from "react";
 
 const styles = {
@@ -23,12 +24,12 @@ export function ButtonLink({
 } & React.AnchorHTMLAttributes<HTMLAnchorElement>) {
   const sizing = size === "lg" ? "h-12 rounded-[14px] px-5 text-[16px]" : "h-9 rounded-[10px] px-3.5 text-[14px]";
   return (
-    <a
+    <Link
       href={href}
       className={`inline-flex items-center justify-center gap-2 font-semibold transition-[background-color,scale] duration-150 ease-out active:scale-[0.96] ${sizing} ${styles[variant]} ${className}`}
       {...rest}
     >
       {children}
-    </a>
+    </Link>
   );
 }

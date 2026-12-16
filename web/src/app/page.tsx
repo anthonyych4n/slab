@@ -1,3 +1,4 @@
+import { SITE_URL } from "@/lib/site";
 import { Download } from "@/components/Download";
 import { FAQ } from "@/components/FAQ";
 import { Features } from "@/components/Features";
@@ -7,6 +8,8 @@ import { LayoutsGallery } from "@/components/LayoutsGallery";
 import { Nav } from "@/components/Nav";
 import { Shortcuts } from "@/components/Shortcuts";
 import { TryIt } from "@/components/TryIt";
+
+export const metadata = { alternates: { canonical: `${SITE_URL}/` } };
 
 export default function Home() {
   return (
