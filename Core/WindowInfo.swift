@@ -33,6 +33,23 @@ enum SnapZone: Equatable {
 }
 
 extension SnapZone {
+    /// The region as a Y-up unit rect of the visible frame (same convention
+    /// as `LayoutZone.unitRect`). nil for `.none`.
+    var unitRect: CGRect? {
+        switch self {
+        case .leftHalf:    return CGRect(x: 0,   y: 0,   width: 0.5, height: 1)
+        case .rightHalf:   return CGRect(x: 0.5, y: 0,   width: 0.5, height: 1)
+        case .topHalf:     return CGRect(x: 0,   y: 0.5, width: 1,   height: 0.5)
+        case .bottomHalf:  return CGRect(x: 0,   y: 0,   width: 1,   height: 0.5)
+        case .topLeft:     return CGRect(x: 0,   y: 0.5, width: 0.5, height: 0.5)
+        case .topRight:    return CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5)
+        case .bottomLeft:  return CGRect(x: 0,   y: 0,   width: 0.5, height: 0.5)
+        case .bottomRight: return CGRect(x: 0.5, y: 0,   width: 0.5, height: 0.5)
+        case .full:        return CGRect(x: 0,   y: 0,   width: 1,   height: 1)
+        case .none:        return nil
+        }
+    }
+
     /// Maps a "simple" edge/corner snap to the equivalent multi-zone layout
     /// plus the specific zone that the user filled. Returned tuple is used to
     /// trigger Snap Assist (the per-zone window chooser) after a quick edge

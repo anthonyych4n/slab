@@ -2,22 +2,41 @@ import Cocoa
 
 enum ScreenManager {
 
-    /// Find the screen whose frame contains the given Quartz point.
+    /// Height of the primary display (the one with the menu bar, always
+    /// `NSScreen.screens.first`). Quartz/AX global coordinates have their
+    /// origin at its top-left, AppKit's at its bottom-left, so every
+    /// conversion flips around this height, whichever display a point is on.
+    /// (`NSScreen.main` would be wrong here: it's the display with the key
+    /// window, not the primary one.)
+    static var primaryScreenHeight: CGFloat {
+        NSScreen.screens.first?.frame.height ?? 0
+    }
+
+    /// Find the screen containing the given Quartz point. A point on the
+    /// very top row of a display counts as inside it (`NSMouseInRect`
+    /// semantics: the cursor at the top edge reports y == frame.maxY in
+    /// AppKit), so top-edge snaps work on every display.
     static func screen(containing point: CGPoint) -> NSScreen? {
-        // NSScreen.frame is in AppKit coords (bottom-left origin).
-        // Convert the Quartz point to AppKit coords for comparison.
-        let mainHeight = NSScreen.screens.first?.frame.height ?? 0
-        let appKitPoint = CGPoint(x: point.x, y: mainHeight - point.y)
-        return NSScreen.screens.first { NSPointInRect(appKitPoint, $0.frame) }
+        let appKitPoint = toAppKit(point)
+        return NSScreen.screens.first { NSMouseInRect(appKitPoint, $0.frame, false) }
+    }
+
+    /// Convert a point between Quartz (Y-down) and AppKit (Y-up) global
+    /// coordinates. The flip is its own inverse.
+    static func toQuartz(_ appKitPoint: CGPoint) -> CGPoint {
+        CGPoint(x: appKitPoint.x, y: primaryScreenHeight - appKitPoint.y)
+    }
+
+    static func toAppKit(_ quartzPoint: CGPoint) -> CGPoint {
+        CGPoint(x: quartzPoint.x, y: primaryScreenHeight - quartzPoint.y)
     }
 
     /// Convert an NSScreen.visibleFrame rect (AppKit: bottom-left origin, Y up)
     /// to Quartz/AX coordinates (top-left of main screen, Y down).
     static func toQuartz(_ appKitRect: CGRect) -> CGRect {
-        let mainHeight = NSScreen.screens.first?.frame.height ?? 0
-        return CGRect(
+        CGRect(
             x: appKitRect.minX,
-            y: mainHeight - appKitRect.minY - appKitRect.height,
+            y: primaryScreenHeight - appKitRect.minY - appKitRect.height,
             width: appKitRect.width,
             height: appKitRect.height
         )
@@ -25,30 +44,30 @@ enum ScreenManager {
 
     /// Convert a Quartz rect to AppKit screen coordinates.
     static func toAppKit(_ quartzRect: CGRect) -> CGRect {
-        let mainHeight = NSScreen.screens.first?.frame.height ?? 0
-        return CGRect(
+        CGRect(
             x: quartzRect.minX,
-            y: mainHeight - quartzRect.minY - quartzRect.height,
+            y: primaryScreenHeight - quartzRect.minY - quartzRect.height,
             width: quartzRect.width,
             height: quartzRect.height
         )
     }
 
-    /// Compute the Quartz-coordinate target frame for a snap zone on a given screen.
-    static func frame(for zone: SnapZone, on screen: NSScreen) -> CGRect? {
-        let v = screen.visibleFrame  // AppKit coords
-        switch zone {
-        case .leftHalf:    return toQuartz(CGRect(x: v.minX,          y: v.minY, width: v.width / 2,  height: v.height))
-        case .rightHalf:   return toQuartz(CGRect(x: v.midX,          y: v.minY, width: v.width / 2,  height: v.height))
-        case .topHalf:     return toQuartz(CGRect(x: v.minX,          y: v.midY, width: v.width,      height: v.height / 2))
-        case .bottomHalf:  return toQuartz(CGRect(x: v.minX,          y: v.minY, width: v.width,      height: v.height / 2))
-        case .topLeft:     return toQuartz(CGRect(x: v.minX,          y: v.midY, width: v.width / 2,  height: v.height / 2))
-        case .topRight:    return toQuartz(CGRect(x: v.midX,          y: v.midY, width: v.width / 2,  height: v.height / 2))
-        case .bottomLeft:  return toQuartz(CGRect(x: v.minX,          y: v.minY, width: v.width / 2,  height: v.height / 2))
-        case .bottomRight: return toQuartz(CGRect(x: v.midX,          y: v.minY, width: v.width / 2,  height: v.height / 2))
-        case .full:        return toQuartz(v)
-        case .none:        return nil
-        }
+    /// Compute the Quartz-coordinate target frame for a snap zone on a given
+    /// screen, with the window gap applied.
+    static func frame(for zone: SnapZone, on screen: NSScreen,
+                      gap: CGFloat = Defaults.windowGap) -> CGRect? {
+        guard let unit = zone.unitRect else { return nil }
+        return frame(forUnitRect: unit, on: screen, gap: gap)
+    }
+
+    /// Quartz frame of a Y-up unit rect of the screen's visible frame, with
+    /// the window gap applied. Every snap path (hotkeys, drag-to-edge, the
+    /// flyout, Layout Picker, Snap Assist, menu bar quick-snap) computes its
+    /// target through here or `LayoutTemplate.quartzFrame(for:on:)`, which
+    /// shares the same math, so gaps are handled in one place.
+    static func frame(forUnitRect unit: CGRect, on screen: NSScreen,
+                      gap: CGFloat = Defaults.windowGap) -> CGRect {
+        toQuartz(WindowGeometry.frame(unitRect: unit, in: screen.visibleFrame, gap: gap))
     }
 
     /// The screen containing the majority of the given Quartz-coordinate window frame.
@@ -57,6 +76,13 @@ enum ScreenManager {
         return NSScreen.screens.max(by: {
             $0.frame.intersection(appKitFrame).area < $1.frame.intersection(appKitFrame).area
         }) ?? NSScreen.main ?? NSScreen.screens[0]
+    }
+
+    /// Screens in "next / previous display" order: left to right, top to
+    /// bottom within a column.
+    static func orderedScreens() -> [NSScreen] {
+        let screens = NSScreen.screens
+        return WindowGeometry.displayOrder(of: screens.map(\.frame)).map { screens[$0] }
     }
 }
 
