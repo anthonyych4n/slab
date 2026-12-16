@@ -41,7 +41,11 @@ enum SettingsPane: String, CaseIterable, Identifiable {
 // MARK: - Root
 
 struct PreferencesView: View {
-    @State private var pane: SettingsPane = .general
+    @State private var pane: SettingsPane
+
+    init(initialPane: SettingsPane = .general) {
+        _pane = State(initialValue: initialPane)
+    }
 
     var body: some View {
         HStack(spacing: 0) {

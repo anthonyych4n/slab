@@ -7,7 +7,7 @@ final class PreferencesWindow: NSWindow {
 
     static let size = NSSize(width: 780, height: 560)
 
-    init() {
+    init(pane: SettingsPane = .general) {
         super.init(
             contentRect: NSRect(origin: .zero, size: Self.size),
             styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
@@ -19,7 +19,7 @@ final class PreferencesWindow: NSWindow {
         titleVisibility = .hidden
         isReleasedWhenClosed = false
 
-        let hosting = NSHostingView(rootView: PreferencesView())
+        let hosting = NSHostingView(rootView: PreferencesView(initialPane: pane))
         hosting.sizingOptions = []
         contentView = hosting
         setContentSize(Self.size)
