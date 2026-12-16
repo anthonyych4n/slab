@@ -5,6 +5,8 @@ final class WindowManager {
 
     let history = WindowHistory()
     let groupStore = SnapGroupStore()
+    /// Repeat-to-cycle state for the half-snap shortcuts (WindowActions.swift).
+    var cycleTracker = SnapCycleTracker()
 
     private var snapsSincePrune = 0
 
