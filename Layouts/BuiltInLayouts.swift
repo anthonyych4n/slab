@@ -6,7 +6,7 @@ struct LeftRightHalves: LayoutTemplate {
     let icon = "rectangle.split.2x1"
     let zones = [
         LayoutZone(id: "left",  label: "Left",  unitRect: CGRect(x: 0.0, y: 0, width: 0.5, height: 1.0)),
-        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1.0)),
+        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1.0))
     ]
 }
 
@@ -16,7 +16,7 @@ struct LeftThirdRightTwoThirds: LayoutTemplate {
     let icon = "rectangle.split.2x1"
     let zones = [
         LayoutZone(id: "left",  label: "Left",  unitRect: CGRect(x: 0.0,       y: 0, width: 1.0/3, height: 1.0)),
-        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 1.0/3,     y: 0, width: 2.0/3, height: 1.0)),
+        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 1.0/3,     y: 0, width: 2.0/3, height: 1.0))
     ]
 }
 
@@ -26,7 +26,7 @@ struct LeftTwoThirdsRightThird: LayoutTemplate {
     let icon = "rectangle.split.2x1"
     let zones = [
         LayoutZone(id: "left",  label: "Left",  unitRect: CGRect(x: 0.0,       y: 0, width: 2.0/3, height: 1.0)),
-        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 2.0/3,     y: 0, width: 1.0/3, height: 1.0)),
+        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 2.0/3,     y: 0, width: 1.0/3, height: 1.0))
     ]
 }
 
@@ -36,7 +36,7 @@ struct LeftThirtyRightSeventy: LayoutTemplate {
     let icon = "rectangle.split.2x1"
     let zones = [
         LayoutZone(id: "left",  label: "Left",  unitRect: CGRect(x: 0.0, y: 0, width: 0.3, height: 1.0)),
-        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 0.3, y: 0, width: 0.7, height: 1.0)),
+        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 0.3, y: 0, width: 0.7, height: 1.0))
     ]
 }
 
@@ -46,7 +46,7 @@ struct LeftSeventyRightThirty: LayoutTemplate {
     let icon = "rectangle.split.2x1"
     let zones = [
         LayoutZone(id: "left",  label: "Left",  unitRect: CGRect(x: 0.0, y: 0, width: 0.7, height: 1.0)),
-        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 0.7, y: 0, width: 0.3, height: 1.0)),
+        LayoutZone(id: "right", label: "Right", unitRect: CGRect(x: 0.7, y: 0, width: 0.3, height: 1.0))
     ]
 }
 
@@ -56,7 +56,7 @@ struct TopBottomHalves: LayoutTemplate {
     let icon = "rectangle.split.1x2"
     let zones = [
         LayoutZone(id: "top",    label: "Top",    unitRect: CGRect(x: 0.0, y: 0.5, width: 1.0, height: 0.5)),
-        LayoutZone(id: "bottom", label: "Bottom", unitRect: CGRect(x: 0.0, y: 0.0, width: 1.0, height: 0.5)),
+        LayoutZone(id: "bottom", label: "Bottom", unitRect: CGRect(x: 0.0, y: 0.0, width: 1.0, height: 0.5))
     ]
 }
 
@@ -67,7 +67,7 @@ struct ThreeColumns: LayoutTemplate {
     let zones = [
         LayoutZone(id: "left",   label: "Left",   unitRect: CGRect(x: 0.0,   y: 0, width: 1.0/3, height: 1.0)),
         LayoutZone(id: "center", label: "Center", unitRect: CGRect(x: 1.0/3, y: 0, width: 1.0/3, height: 1.0)),
-        LayoutZone(id: "right",  label: "Right",  unitRect: CGRect(x: 2.0/3, y: 0, width: 1.0/3, height: 1.0)),
+        LayoutZone(id: "right",  label: "Right",  unitRect: CGRect(x: 2.0/3, y: 0, width: 1.0/3, height: 1.0))
     ]
 }
 
@@ -78,7 +78,7 @@ struct MainLeftTwoRight: LayoutTemplate {
     let zones = [
         LayoutZone(id: "main",        label: "Main",        unitRect: CGRect(x: 0.0,       y: 0.0, width: 2.0/3, height: 1.0)),
         LayoutZone(id: "topRight",    label: "Top Right",   unitRect: CGRect(x: 2.0/3,     y: 0.5, width: 1.0/3, height: 0.5)),
-        LayoutZone(id: "bottomRight", label: "Bottom Right", unitRect: CGRect(x: 2.0/3,     y: 0.0, width: 1.0/3, height: 0.5)),
+        LayoutZone(id: "bottomRight", label: "Bottom Right", unitRect: CGRect(x: 2.0/3,     y: 0.0, width: 1.0/3, height: 0.5))
     ]
 }
 
@@ -89,7 +89,7 @@ struct TwoLeftMainRight: LayoutTemplate {
     let zones = [
         LayoutZone(id: "topLeft",    label: "Top Left",    unitRect: CGRect(x: 0.0,     y: 0.5, width: 1.0/3, height: 0.5)),
         LayoutZone(id: "bottomLeft", label: "Bottom Left", unitRect: CGRect(x: 0.0,     y: 0.0, width: 1.0/3, height: 0.5)),
-        LayoutZone(id: "main",       label: "Main",        unitRect: CGRect(x: 1.0/3,   y: 0.0, width: 2.0/3, height: 1.0)),
+        LayoutZone(id: "main",       label: "Main",        unitRect: CGRect(x: 1.0/3,   y: 0.0, width: 2.0/3, height: 1.0))
     ]
 }
 
@@ -101,7 +101,7 @@ struct QuadGrid: LayoutTemplate {
         LayoutZone(id: "topLeft",     label: "Top Left",     unitRect: CGRect(x: 0.0, y: 0.5, width: 0.5, height: 0.5)),
         LayoutZone(id: "topRight",    label: "Top Right",    unitRect: CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5)),
         LayoutZone(id: "bottomLeft",  label: "Bottom Left",  unitRect: CGRect(x: 0.0, y: 0.0, width: 0.5, height: 0.5)),
-        LayoutZone(id: "bottomRight", label: "Bottom Right", unitRect: CGRect(x: 0.5, y: 0.0, width: 0.5, height: 0.5)),
+        LayoutZone(id: "bottomRight", label: "Bottom Right", unitRect: CGRect(x: 0.5, y: 0.0, width: 0.5, height: 0.5))
     ]
 }
 
@@ -111,7 +111,7 @@ struct MainSidebar: LayoutTemplate {
     let icon = "sidebar.right"
     let zones = [
         LayoutZone(id: "main",    label: "Main",    unitRect: CGRect(x: 0.0,  y: 0, width: 2.0/3, height: 1.0)),
-        LayoutZone(id: "sidebar", label: "Sidebar", unitRect: CGRect(x: 2.0/3, y: 0, width: 1.0/3, height: 1.0)),
+        LayoutZone(id: "sidebar", label: "Sidebar", unitRect: CGRect(x: 2.0/3, y: 0, width: 1.0/3, height: 1.0))
     ]
 }
 
@@ -120,7 +120,7 @@ struct FullScreenLayout: LayoutTemplate {
     let name = "Full Screen"
     let icon = "rectangle"
     let zones = [
-        LayoutZone(id: "full", label: "Full", unitRect: CGRect(x: 0, y: 0, width: 1, height: 1)),
+        LayoutZone(id: "full", label: "Full", unitRect: CGRect(x: 0, y: 0, width: 1, height: 1))
     ]
 }
 
@@ -134,7 +134,7 @@ let flyoutLayouts: [AnyLayoutTemplate] = [
     AnyLayoutTemplate(QuadGrid()),
     AnyLayoutTemplate(ThreeColumns()),
     AnyLayoutTemplate(MainSidebar()),
-    AnyLayoutTemplate(FullScreenLayout()),
+    AnyLayoutTemplate(FullScreenLayout())
 ]
 
 /// All built-in layouts in display order.
@@ -153,5 +153,5 @@ let builtInLayouts: [AnyLayoutTemplate] = [
     AnyLayoutTemplate(TopBottomHalves()),
     AnyLayoutTemplate(LeftThirtyRightSeventy()),
     AnyLayoutTemplate(LeftSeventyRightThirty()),
-    AnyLayoutTemplate(FullScreenLayout()),
+    AnyLayoutTemplate(FullScreenLayout())
 ]

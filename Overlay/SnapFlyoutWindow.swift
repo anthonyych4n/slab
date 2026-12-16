@@ -1,4 +1,5 @@
 import Cocoa
+import SwiftUI
 
 final class SnapFlyoutWindow: NSPanel {
 
@@ -20,33 +21,12 @@ final class SnapFlyoutWindow: NSPanel {
         }
     }
 
-    private let flyoutView: SnapFlyoutView
+    private let geometry: FlyoutGeometry
+    private let model = FlyoutModel()
 
     init(layouts: [AnyLayoutTemplate] = flyoutLayouts) {
-        // Layout-driven sizing. With 6 cards in 3 columns × 2 rows we want
-        // each card ~168×96 — that leaves ~52 px tall for the preview inside,
-        // big enough to render even Main+Sidebar legibly.
-        let columns = 3
-        let rows = max(1, Int(ceil(Double(layouts.count) / Double(columns))))
-        let cardWidth: CGFloat = 168
-        let cardHeight: CGFloat = 96
-        let sidePadding: CGFloat = 14
-        let topBar: CGFloat = 36          // compact title row
-        let bottomPadding: CGFloat = 14
-        let cardSpacing: CGFloat = 10
-        let width  = sidePadding * 2 + CGFloat(columns) * cardWidth + CGFloat(columns - 1) * cardSpacing
-        let height = topBar + bottomPadding + CGFloat(rows) * cardHeight + CGFloat(rows - 1) * cardSpacing
-        let size = NSSize(width: width, height: height)
-
-        self.flyoutView = SnapFlyoutView(
-            frame: NSRect(origin: .zero, size: size),
-            layouts: layouts,
-            topBar: topBar,
-            sidePadding: sidePadding,
-            bottomPadding: bottomPadding,
-            cardSpacing: cardSpacing,
-            columns: columns
-        )
+        self.geometry = FlyoutGeometry(layouts: layouts)
+        let size = geometry.size
 
         super.init(
             contentRect: NSRect(origin: .zero, size: size),
@@ -57,14 +37,18 @@ final class SnapFlyoutWindow: NSPanel {
 
         backgroundColor = .clear
         isOpaque = false
-        // Rely on the visual-effect view inside SnapFlyoutView for the shadow
-        // and rounded corners, not NSWindow's automatic shadow.
+        // Rely on the visual-effect view inside the container for the rounded
+        // shape; the window shadow follows its alpha.
         hasShadow = true
         isReleasedWhenClosed = false
         ignoresMouseEvents = true
         hidesOnDeactivate = false
         collectionBehavior = [.canJoinAllSpaces, .transient, .stationary, .fullScreenAuxiliary]
-        contentView = flyoutView
+        contentView = SnapFlyoutContainerView(
+            frame: NSRect(origin: .zero, size: size),
+            geometry: geometry,
+            model: model
+        )
 
         // IMPORTANT: setting `isFloatingPanel = true` on an NSPanel silently
         // forces the window level to the "floating panel" level, which is
@@ -87,9 +71,11 @@ final class SnapFlyoutWindow: NSPanel {
     /// cursor can travel from the edge into the flyout in one continuous
     /// motion. On the perpendicular axis we center the flyout on the cursor
     /// (clamped to the visible frame) so it feels attached to the drag.
-    func show(on screen: NSScreen, anchor: Anchor, cursor: NSPoint) {
+    ///
+    /// `window` is the window being dragged; its app shows in the header.
+    func show(on screen: NSScreen, anchor: Anchor, cursor: NSPoint, window: WindowInfo? = nil) {
         let sv = screen.visibleFrame
-        let inset: CGFloat = 4
+        let inset: CGFloat = 6
         var x: CGFloat = sv.midX - frame.width / 2
         var y: CGFloat = sv.maxY - frame.height - inset
         switch anchor {
@@ -104,31 +90,46 @@ final class SnapFlyoutWindow: NSPanel {
             y = clamp(cursor.y - frame.height / 2, sv.minY + inset, sv.maxY - frame.height - inset)
         }
         setFrameOrigin(NSPoint(x: x, y: y))
-        // Always reassert front order — the preview may have been ordered
-        // front more recently, and within the same Space the window server
-        // can re-sort siblings even across levels in edge cases.
-        alphaValue = 1
-        orderFrontRegardless()
+
+        if model.appName != window?.appName {
+            model.appName = window?.appName
+            model.appIcon = window?.appIcon
+        }
+
+        if isVisible {
+            // Always reassert front order — the preview may have been ordered
+            // front more recently, and within the same Space the window server
+            // can re-sort siblings even across levels in edge cases.
+            orderFrontRegardless()
+        } else {
+            PanelTransition.present(self, duration: 0.16)
+        }
     }
 
+    /// Hidden instantly, not faded: it's dismissed at the moment of the drop,
+    /// and a lingering flyout would sit on top of the window that just snapped.
     func hide() {
         guard isVisible else { return }
-        flyoutView.setHoveredZone(nil)
+        model.hovered = nil
         orderOut(nil)
+        alphaValue = 1
     }
 
     func zoneAt(screenPoint: NSPoint) -> ZoneHit? {
         guard isVisible, frame.contains(screenPoint) else { return nil }
-        let local = NSPoint(
+        // AppKit window space is Y-up; the geometry is Y-down like SwiftUI.
+        let local = CGPoint(
             x: screenPoint.x - frame.origin.x,
-            y: screenPoint.y - frame.origin.y
+            y: frame.height - (screenPoint.y - frame.origin.y)
         )
-        return flyoutView.zoneAt(localPoint: local)
+        guard let hit = geometry.hit(at: local) else { return nil }
+        return ZoneHit(layoutID: hit.layout.id, zoneID: hit.zone.id, layout: hit.layout, zone: hit.zone)
     }
 
     func updateHover(screenPoint: NSPoint) {
         guard isVisible else { return }
-        flyoutView.setHoveredZone(zoneAt(screenPoint: screenPoint))
+        let hit = zoneAt(screenPoint: screenPoint)
+        if hit != model.hovered { model.hovered = hit }
     }
 
     func containsScreenPoint(_ point: NSPoint) -> Bool {
@@ -153,22 +154,99 @@ final class SnapFlyoutWindow: NSPanel {
     }
 }
 
-// MARK: - Flyout content
+// MARK: - Geometry
 
-final class SnapFlyoutView: NSView {
+/// Card and zone positions for the flyout, in a Y-down space with the origin
+/// at the flyout's top-left. The SwiftUI view draws from these rects and the
+/// window hit-tests against the same rects.
+struct FlyoutGeometry {
+    static let columns = 3
+    static let cardSize = CGSize(width: 120, height: 80)
+    /// Card padding around the glyph. Card radius (10) = zone radius (4) + 6.
+    static let cardPadding: CGFloat = 6
+    static let spacing: CGFloat = 6
+    /// Panel padding. Panel radius (20) = card radius (10) + 10.
+    static let inset: CGFloat = 10
+    static let header: CGFloat = 36
 
-    private let layouts: [AnyLayoutTemplate]
-    private var hoveredZone: SnapFlyoutWindow.ZoneHit?
-    private var zoneFrames: [(layout: AnyLayoutTemplate, zone: LayoutZone, rect: NSRect)] = []
+    let layouts: [AnyLayoutTemplate]
 
-    // Geometry passed in from the window so card sizing is consistent with
-    // the window's calculated size — no risk of negative card heights when
-    // counts change.
-    private let topBar: CGFloat
-    private let sidePadding: CGFloat
-    private let bottomPadding: CGFloat
-    private let cardSpacing: CGFloat
-    private let columns: Int
+    var rows: Int {
+        max(1, Int(ceil(Double(layouts.count) / Double(Self.columns))))
+    }
+
+    var size: CGSize {
+        let cols = CGFloat(Self.columns)
+        let rows = CGFloat(self.rows)
+        return CGSize(
+            width: Self.inset * 2 + cols * Self.cardSize.width + (cols - 1) * Self.spacing,
+            height: Self.header + rows * Self.cardSize.height + (rows - 1) * Self.spacing + Self.inset
+        )
+    }
+
+    func cardFrame(at index: Int) -> CGRect {
+        let row = index / Self.columns
+        let col = index % Self.columns
+        return CGRect(
+            x: Self.inset + CGFloat(col) * (Self.cardSize.width + Self.spacing),
+            y: Self.header + CGFloat(row) * (Self.cardSize.height + Self.spacing),
+            width: Self.cardSize.width,
+            height: Self.cardSize.height
+        )
+    }
+
+    func glyphFrame(at index: Int) -> CGRect {
+        cardFrame(at: index).insetBy(dx: Self.cardPadding, dy: Self.cardPadding)
+    }
+
+    /// Hit rect for a zone: its full share of the glyph with no gap inset, so
+    /// the cursor never falls into a dead gutter between zones.
+    func zoneFrame(at index: Int, zone: LayoutZone) -> CGRect {
+        let glyph = glyphFrame(at: index)
+        return LayoutGlyphMetrics.frame(for: zone.unitRect, in: glyph.size)
+            .offsetBy(dx: glyph.minX, dy: glyph.minY)
+    }
+
+    func hit(at point: CGPoint) -> (layout: AnyLayoutTemplate, zone: LayoutZone)? {
+        for (index, layout) in layouts.enumerated() where cardFrame(at: index).contains(point) {
+            if let zone = layout.zones.first(where: { zoneFrame(at: index, zone: $0).contains(point) }) {
+                return (layout, zone)
+            }
+            // Over the card's padding: default to the nearest zone in that
+            // card so small zones stay easy to hit.
+            let nearest = layout.zones.min { a, b in
+                zoneFrame(at: index, zone: a).distanceFromCenter(to: point)
+                    < zoneFrame(at: index, zone: b).distanceFromCenter(to: point)
+            }
+            if let nearest { return (layout, nearest) }
+        }
+        return nil
+    }
+}
+
+private extension CGRect {
+    func distanceFromCenter(to point: CGPoint) -> CGFloat {
+        hypot(midX - point.x, midY - point.y)
+    }
+}
+
+// MARK: - Model
+
+/// State the flyout draws from. Hover comes from the snap detector (the panel
+/// ignores mouse events because the cursor is busy dragging another app's
+/// window), so it's pushed in rather than tracked by SwiftUI.
+final class FlyoutModel: ObservableObject {
+    @Published var hovered: SnapFlyoutWindow.ZoneHit?
+    @Published var appName: String?
+    @Published var appIcon: NSImage?
+}
+
+// MARK: - Container
+
+/// Three layers, bottom-up: a solid backing, the blur, and the SwiftUI
+/// content. AppKit draws subviews in insertion order, so the order of the
+/// `addSubview` calls IS the z order.
+final class SnapFlyoutContainerView: NSView {
 
     /// Solid backing view drawn BEHIND the visual-effect view. Two jobs:
     ///   1. Gives the `.withinWindow` blur something concrete to composite
@@ -181,248 +259,139 @@ final class SnapFlyoutView: NSView {
     private let opaqueBackground: NSView = {
         let v = NSView()
         v.wantsLayer = true
-        v.layer?.cornerRadius = 12
+        v.layer?.cornerRadius = Theme.Radius.panel
         v.layer?.cornerCurve = .continuous
         v.layer?.masksToBounds = true
         v.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
         return v
     }()
 
-    /// Background visual-effect view. `.menu` material matches the Sequoia
-    /// green-button hover menu. `.withinWindow` blends with the opaque
-    /// backing view above instead of the screen framebuffer, so the snap
-    /// preview window cannot bleed through.
+    /// `.menu` material matches the system's own snap menus. `.withinWindow`
+    /// blends with the opaque backing view instead of the screen framebuffer,
+    /// so the snap preview window cannot bleed through.
     private let blurView: NSVisualEffectView = {
         let v = NSVisualEffectView()
         v.material = .menu
         v.blendingMode = .withinWindow
         v.state = .active
         v.wantsLayer = true
-        v.layer?.cornerRadius = 12
+        v.layer?.cornerRadius = Theme.Radius.panel
         v.layer?.cornerCurve = .continuous
         v.layer?.masksToBounds = true
-        v.layer?.borderWidth = 0.5
-        v.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.6).cgColor
         return v
     }()
 
-    /// Drawing surface that sits ON TOP of the blur view. Subviews in AppKit
-    /// render above the parent's `draw(_:)`, so the blur was previously
-    /// obscuring the cards (the "grey square" bug). Doing the drawing in a
-    /// dedicated overlay view fixes the ordering: blur draws first, this view
-    /// on top, cards visible.
-    private let cardsLayerView = SnapFlyoutCardsLayer()
-
-    init(frame: NSRect,
-         layouts: [AnyLayoutTemplate],
-         topBar: CGFloat,
-         sidePadding: CGFloat,
-         bottomPadding: CGFloat,
-         cardSpacing: CGFloat,
-         columns: Int) {
-        self.layouts = layouts
-        self.topBar = topBar
-        self.sidePadding = sidePadding
-        self.bottomPadding = bottomPadding
-        self.cardSpacing = cardSpacing
-        self.columns = columns
+    init(frame: NSRect, geometry: FlyoutGeometry, model: FlyoutModel) {
         super.init(frame: frame)
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
 
-        // Stack the three layers bottom-up. AppKit renders subviews on top
-        // of their preceding siblings, so the addSubview order IS the z
-        // order: opaqueBackground (deepest) → blurView → cardsLayerView.
-        addSubview(opaqueBackground)
-        opaqueBackground.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            opaqueBackground.leadingAnchor.constraint(equalTo: leadingAnchor),
-            opaqueBackground.trailingAnchor.constraint(equalTo: trailingAnchor),
-            opaqueBackground.topAnchor.constraint(equalTo: topAnchor),
-            opaqueBackground.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+        let hosting = NSHostingView(rootView: SnapFlyoutContent(geometry: geometry, model: model))
+        // The window is sized from the geometry; don't let SwiftUI's ideal
+        // size feed back into the window frame.
+        hosting.sizingOptions = []
 
-        addSubview(blurView)
-        blurView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            blurView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            blurView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            blurView.topAnchor.constraint(equalTo: topAnchor),
-            blurView.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
-
-        // Card overlay — added AFTER the blur so it draws on top of it.
-        cardsLayerView.parent = self
-        addSubview(cardsLayerView)
-        cardsLayerView.translatesAutoresizingMaskIntoConstraints = false
-        NSLayoutConstraint.activate([
-            cardsLayerView.leadingAnchor.constraint(equalTo: leadingAnchor),
-            cardsLayerView.trailingAnchor.constraint(equalTo: trailingAnchor),
-            cardsLayerView.topAnchor.constraint(equalTo: topAnchor),
-            cardsLayerView.bottomAnchor.constraint(equalTo: bottomAnchor),
-        ])
+        for view in [opaqueBackground, blurView, hosting] as [NSView] {
+            addSubview(view)
+            view.translatesAutoresizingMaskIntoConstraints = false
+            NSLayoutConstraint.activate([
+                view.leadingAnchor.constraint(equalTo: leadingAnchor),
+                view.trailingAnchor.constraint(equalTo: trailingAnchor),
+                view.topAnchor.constraint(equalTo: topAnchor),
+                view.bottomAnchor.constraint(equalTo: bottomAnchor)
+            ])
+        }
     }
 
+    @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func setHoveredZone(_ hit: SnapFlyoutWindow.ZoneHit?) {
-        if hit == hoveredZone { return }
-        hoveredZone = hit
-        // Drawing happens on the overlay subview, so that's what needs to
-        // invalidate. Marking self dirty wouldn't redraw the cards.
-        cardsLayerView.needsDisplay = true
-    }
-
-    func zoneAt(localPoint: NSPoint) -> SnapFlyoutWindow.ZoneHit? {
-        refreshZoneFrames()
-        for entry in zoneFrames where entry.rect.contains(localPoint) {
-            return SnapFlyoutWindow.ZoneHit(
-                layoutID: entry.layout.id,
-                zoneID: entry.zone.id,
-                layout: entry.layout,
-                zone: entry.zone
-            )
-        }
-        // If the user is over a card but not over a specific zone (gutter
-        // between cells), default to the nearest zone in that card. Makes
-        // the hit-testing forgiving on small zones.
-        if let card = layoutCards().first(where: { $0.rect.contains(localPoint) }),
-           let nearest = nearestZone(to: localPoint, in: card.layout) {
-            return SnapFlyoutWindow.ZoneHit(
-                layoutID: card.layout.id,
-                zoneID: nearest.id,
-                layout: card.layout,
-                zone: nearest
-            )
-        }
-        return nil
-    }
-
-    override var isFlipped: Bool { false }
-
-    /// Draw cards. Called by the overlay subview, not by AppKit, so the
-    /// drawing lands on top of the blur view rather than under it.
-    fileprivate func drawCardsContent(in bounds: NSRect) {
-        refreshZoneFrames()
-
-        // Title row — single short label, no subtitle. Compact and quiet so
-        // the cards do the talking.
-        let titleAttrs: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
-            .foregroundColor: NSColor.labelColor
-        ]
-        let titleStr = NSAttributedString(string: "Snap Layouts", attributes: titleAttrs)
-        titleStr.draw(at: NSPoint(x: sidePadding + 4, y: bounds.height - topBar + (topBar - 18) / 2))
-
-        for card in layoutCards() {
-            let layoutHover = hoveredZone?.layoutID == card.layout.id
-            let cardPath = NSBezierPath(roundedRect: card.rect, xRadius: 8, yRadius: 8)
-            (layoutHover ? NSColor.controlAccentColor.withAlphaComponent(0.10) : NSColor.quaternaryLabelColor.withAlphaComponent(0.18)).setFill()
-            cardPath.fill()
-            (layoutHover ? NSColor.controlAccentColor.withAlphaComponent(0.45) : NSColor.separatorColor.withAlphaComponent(0.35)).setStroke()
-            cardPath.lineWidth = layoutHover ? 1.0 : 0.75
-            cardPath.stroke()
-
-            for entry in zoneFrames where entry.layout.id == card.layout.id {
-                let isHover = hoveredZone?.layoutID == entry.layout.id && hoveredZone?.zoneID == entry.zone.id
-                let visualRect = entry.rect.insetBy(dx: 1.5, dy: 1.5)
-                let fill = isHover
-                    ? NSColor.controlAccentColor.withAlphaComponent(0.75)
-                    : NSColor.controlAccentColor.withAlphaComponent(0.18)
-                fill.setFill()
-                let zonePath = NSBezierPath(roundedRect: visualRect, xRadius: 3, yRadius: 3)
-                zonePath.fill()
-                NSColor.controlAccentColor.withAlphaComponent(isHover ? 0.85 : 0.40).setStroke()
-                zonePath.lineWidth = isHover ? 1.2 : 0.75
-                zonePath.stroke()
-            }
-
-            let nameAttrs: [NSAttributedString.Key: Any] = [
-                .font: NSFont.systemFont(ofSize: 10, weight: .medium),
-                .foregroundColor: NSColor.labelColor.withAlphaComponent(0.85)
-            ]
-            let nameStr = NSAttributedString(string: card.layout.name, attributes: nameAttrs)
-            let nameSize = nameStr.size()
-            nameStr.draw(at: NSPoint(x: card.rect.midX - nameSize.width / 2, y: card.rect.minY + 6))
+    override func viewDidChangeEffectiveAppearance() {
+        super.viewDidChangeEffectiveAppearance()
+        // CGColors don't follow appearance changes on their own.
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            opaqueBackground.layer?.backgroundColor = NSColor.controlBackgroundColor.cgColor
         }
     }
+}
 
-    // MARK: - Geometry helpers
+// MARK: - Content
 
-    private func refreshZoneFrames() {
-        zoneFrames.removeAll(keepingCapacity: true)
-        for card in layoutCards() {
-            for zone in card.layout.zones {
-                // unitRect uses Y-up; the card's previewRect is in this view's
-                // (Y-up) coordinate space, so no flip is needed here — the
-                // top of the unit rect maps to the top of the preview rect.
-                let rect = NSRect(
-                    x: card.previewRect.minX + zone.unitRect.minX * card.previewRect.width,
-                    y: card.previewRect.minY + zone.unitRect.minY * card.previewRect.height,
-                    width:  zone.unitRect.width  * card.previewRect.width,
-                    height: zone.unitRect.height * card.previewRect.height
+struct SnapFlyoutContent: View {
+    let geometry: FlyoutGeometry
+    @ObservedObject var model: FlyoutModel
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            header
+                .frame(width: geometry.size.width - FlyoutGeometry.inset * 2 - 4,
+                       height: FlyoutGeometry.header)
+                .offset(x: FlyoutGeometry.inset + 2)
+
+            ForEach(Array(geometry.layouts.enumerated()), id: \.element.id) { index, layout in
+                let card = geometry.cardFrame(at: index)
+                FlyoutCard(
+                    layout: layout,
+                    hoveredZone: model.hovered?.layoutID == layout.id ? model.hovered?.zoneID : nil
                 )
-                zoneFrames.append((card.layout, zone, rect))
+                .frame(width: card.width, height: card.height)
+                .offset(x: card.minX, y: card.minY)
             }
         }
+        .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
+        .overlay(PanelEdge(radius: Theme.Radius.panel))
+        .animation(Theme.Motion.hover, value: model.hovered)
     }
 
-    private func layoutCards() -> [(layout: AnyLayoutTemplate, rect: NSRect, previewRect: NSRect)] {
-        let rows = max(1, Int(ceil(Double(layouts.count) / Double(columns))))
-        let availableWidth  = bounds.width  - sidePadding * 2 - CGFloat(columns - 1) * cardSpacing
-        let availableHeight = bounds.height - topBar - bottomPadding - CGFloat(rows - 1) * cardSpacing
-        let cardWidth  = floor(availableWidth  / CGFloat(columns))
-        let cardHeight = floor(availableHeight / CGFloat(rows))
-
-        return layouts.enumerated().map { index, layout in
-            let row = index / columns
-            let col = index % columns
-            let x = sidePadding + CGFloat(col) * (cardWidth + cardSpacing)
-            // Y from bottom (this view isn't flipped) → flip row index.
-            let y = bottomPadding + CGFloat(rows - row - 1) * (cardHeight + cardSpacing)
-            let rect = NSRect(x: x, y: y, width: cardWidth, height: cardHeight)
-            // Reserve ~18 px at the bottom of the card for the name label,
-            // 8 px of padding around the preview itself.
-            let previewRect = NSRect(
-                x: rect.minX + 8,
-                y: rect.minY + 22,
-                width:  max(0, rect.width  - 16),
-                height: max(0, rect.height - 30)
-            )
-            return (layout, rect, previewRect)
+    /// Title on the left. On the right: what you're about to do ("Left ·
+    /// Left | Right") while hovering a zone, otherwise the dragged app.
+    private var header: some View {
+        HStack(spacing: 8) {
+            Text("Snap Layouts")
+                .font(Theme.Typeface.title)
+            Spacer(minLength: 8)
+            Group {
+                if let hit = model.hovered {
+                    HStack(spacing: 4) {
+                        Text(hit.zone.label)
+                            .font(Theme.Typeface.label)
+                            .foregroundStyle(Color.accentColor)
+                        Text("·").foregroundStyle(.tertiary)
+                        Text(hit.layout.name)
+                            .font(Theme.Typeface.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .id("hit-\(hit.layoutID)-\(hit.zoneID)")
+                } else if let name = model.appName {
+                    HStack(spacing: 5) {
+                        AppIconView(icon: model.appIcon, size: 15)
+                        Text(name)
+                            .font(Theme.Typeface.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .id("app")
+                } else {
+                    Text("Drop on a zone")
+                        .font(Theme.Typeface.caption)
+                        .foregroundStyle(.secondary)
+                        .id("hint")
+                }
+            }
+            .lineLimit(1)
+            .transition(.opacity)
         }
     }
-
-    private func nearestZone(to point: NSPoint, in layout: AnyLayoutTemplate) -> LayoutZone? {
-        let candidates = zoneFrames.filter { $0.layout.id == layout.id }
-        return candidates.min { lhs, rhs in
-            lhs.rect.centerDistance(to: point) < rhs.rect.centerDistance(to: point)
-        }?.zone
-    }
 }
 
-private extension NSRect {
-    func centerDistance(to point: NSPoint) -> CGFloat {
-        let dx = midX - point.x
-        let dy = midY - point.y
-        return hypot(dx, dy)
-    }
-}
+private struct FlyoutCard: View {
+    let layout: AnyLayoutTemplate
+    let hoveredZone: String?
 
-/// Transparent overlay that sits ON TOP of the blur view inside the flyout
-/// and renders the title + cards. Splitting this out is the actual fix for
-/// the "grey square" symptom — when drawing happened in `SnapFlyoutView.draw`
-/// (the parent), AppKit's subview rule meant the blur view drew on top and
-/// covered everything.
-fileprivate final class SnapFlyoutCardsLayer: NSView {
-    weak var parent: SnapFlyoutView?
-
-    override var isFlipped: Bool { false }
-    override var isOpaque: Bool { false }
-
-    override func draw(_ dirtyRect: NSRect) {
-        parent?.drawCardsContent(in: bounds)
+    var body: some View {
+        LayoutGlyph(zones: layout.zones, highlightedZone: hoveredZone, isActive: hoveredZone != nil)
+            .padding(FlyoutGeometry.cardPadding)
+            .cardSurface(highlighted: hoveredZone != nil)
     }
 }

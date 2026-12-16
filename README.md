@@ -2,6 +2,31 @@
 
 Windows 11-style snap layouts for macOS: drag, snap, and tile your windows from the menu bar.
 
+[Run the interactive demo](web/README.md#develop) · [Support](https://github.com/anthonyych4n/slab/issues) · [Privacy](web/src/app/privacy/page.tsx) · [Releases](https://github.com/anthonyych4n/slab/releases)
+
+## Run on your Mac
+
+From the repository root, use Apple’s Command Line Tools with Swift 5.9 or later. Install them with `xcode-select --install` if needed.
+
+```sh
+./scripts/run-local.sh --welcome
+```
+
+Look for the welcome window and a split rectangle in the menu bar. Click **Grant Access** and enable Slab in **System Settings → Privacy & Security → Accessibility**. When Slab says **You’re all set**, focus a Finder window and press **⌃⌥←**. Press **⌃⌥Z** to restore it.
+
+- Reopen the same build with `open build/Slab.app` to preserve its local signature. To see onboarding again, choose **Settings → About → Welcome Guide**.
+- If macOS shows an old Slab entry but the current app still asks for access, reveal the current build with `open -R build/Slab.app`. Remove the stale entry and drag the revealed app into Accessibility. Rebuilding with an ad hoc signature can require a new grant.
+- `./scripts/run-local.sh --no-open` builds without launching. `--install` replaces the local copy in Applications and starts it. Local builds are for use on your own Mac.
+## Debug a UI bug with Slab MCP
+
+Ask your coding assistant to run a failing Playwright test in a visible browser. Your assistant runs the test and steps through the page. Slab can line up the browser, editor and terminal so you can watch the failure alongside the code and logs.
+
+> Replay the failing checkout test in a visible browser. Pause before clicking Place order and use Slab to put the browser next to my editor and test output.
+
+Slab MCP also lets your assistant find and focus windows, apply layouts, launch apps and open links. To connect Codex CLI, Claude Code, Claude Desktop or Cursor, use the direct build of Slab, grant Accessibility permission, then open **Settings → AI Assistants** and copy the setup snippet for your client. Access is off by default. Enabling it allows programs running under your macOS account to read visible window titles and control window placement.
+
+[MCP setup and tool reference](docs/MCP.md) · [Animated debugging demo (password required)](https://slab-mac-preview.vercel.app/#mcp)
+
 ## Why
 
 Windows has had great window snapping for years: drag to an edge, pick a layout, fill the rest of the screen in a couple of clicks. macOS's built-in tiling is limited by comparison. Slab is a small native menu bar app that brings that workflow to the Mac.
@@ -25,7 +50,7 @@ Windows has had great window snapping for years: drag to an edge, pick a layout,
 
 ## Keyboard shortcuts
 
-Defaults (all rebindable in Preferences > Hotkeys):
+All shortcuts can be changed in Settings → Shortcuts. Thirds start unbound. Repeat a half shortcut to cycle through one half, one third and two thirds when cycling is enabled.
 
 | Action | Shortcut |
 | --- | --- |
@@ -34,6 +59,9 @@ Defaults (all rebindable in Preferences > Hotkeys):
 | Top-left / top-right quarter | `⌃⌥` Keypad 7 / Keypad 9 |
 | Bottom-left / bottom-right quarter | `⌃⌥` Keypad 1 / Keypad 3 |
 | Full screen (non-native) | `⌃⌥↩` |
+| Center window | `⌃⌥C` |
+| Almost maximize | `⌃⌥⇧↩` |
+| Previous / next display | `⌃⌥⌘←` / `⌃⌥⌘→` |
 | Open Layout Picker | `⌃⌥L` |
 | Unsnap | `⌃⌥Z` |
 | Restore last snap group | `⌃⌥G` |
@@ -47,7 +75,7 @@ Left | Right, ⅓ | ⅔, ⅔ | ⅓, 30 | 70, 70 | 30, Top | Bottom, Three Column
 - macOS 13 Ventura or later
 - **Accessibility permission.** Slab moves and resizes other apps' windows through the Accessibility API. On first launch, macOS will ask you to allow it in **System Settings > Privacy & Security > Accessibility**. Drag-to-snap and shortcuts won't work until it's granted.
 
-## Build from source
+## Build with Xcode
 
 Slab uses [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate the Xcode project, so `Slab.xcodeproj` isn't checked in.
 
@@ -63,7 +91,20 @@ Then build and run the **Slab** scheme (Xcode 15+). Swift Package Manager fetche
 
 Slab runs as a menu bar app (no Dock icon). Look for the split-rectangle icon in the menu bar.
 
-Unit tests live in the `SlabTests` target.
+## Tests and distribution
+
+```sh
+./scripts/lint.sh
+./scripts/test.sh
+./scripts/test.sh Picker
+./scripts/package-dmg.sh
+```
+
+The test script uses a small synchronous XCTest substitute on macOS 14 or newer. CI also runs the same test files under XCTest, builds the direct and sandboxed configurations and checks the embedded MCP executable. The packaging script verifies an existing local app and produces `build/Slab-local.dmg`. Keep this ad hoc image local.
+
+[Website setup](web/README.md) covers the Next.js demo, Playwright and password-protected Vercel previews. For a quick local preview, run `cd web && npm ci && npm run dev`. Public deployment to GitHub Pages is opt-in.
+
+[Release instructions](docs/APP_STORE.md#direct-download-developer-id--notarization) cover Developer ID signing, notarization, and GitHub Releases. The Mac App Store configuration is experimental. Its sandbox restricts the Accessibility operations Slab needs to move other apps’ windows.
 
 ## Tech stack
 

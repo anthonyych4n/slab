@@ -1,16 +1,26 @@
 import Cocoa
 import SwiftUI
 
+/// The Layout Picker (⌃⌥L): a keyboard-first palette. Step one picks a
+/// layout; step two places windows into its zones, pre-filled with a sensible
+/// guess so Return alone usually does the right thing.
 final class LayoutPickerWindow: NSPanel {
 
+    static let size = NSSize(width: 700, height: 480)
+
     private let windowManager: WindowManager
-    private var hostingView: NSHostingView<LayoutPickerRootView>?
+    private var model: LayoutPickerModel?
+    private var keyMonitor: Any?
     private var clickOutsideMonitor: Any?
+    /// Screen of the window you were working in when the picker opened. The
+    /// picker appears there and the layout is applied there.
+    private var targetScreen: NSScreen?
+    private var isClosing = false
 
     init(windowManager: WindowManager) {
         self.windowManager = windowManager
         super.init(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 500),
+            contentRect: NSRect(origin: .zero, size: Self.size),
             styleMask: [.nonactivatingPanel, .fullSizeContentView, .borderless],
             backing: .buffered,
             defer: false
@@ -25,76 +35,88 @@ final class LayoutPickerWindow: NSPanel {
     }
 
     // NSPanel + .nonactivatingPanel returns NO from canBecomeKey by default —
-    // forcing this on lets the picker receive Esc / arrow keys without
-    // stealing focus from the underlying app.
+    // forcing this on lets the picker receive keys without stealing focus
+    // from (activating over) the app you were using.
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
 
+    /// Opens the picker, or closes it if it's already open (so the hotkey
+    /// toggles).
     func show() {
-        let windows = windowManager.enumerateWindows()
-        let allLayouts = builtInLayouts + Defaults.customLayouts.map { AnyLayoutTemplate($0) }
+        if isVisible && !isClosing {
+            close()
+            return
+        }
 
-        let rootView = LayoutPickerRootView(
-            layouts: allLayouts,
-            availableWindows: windows,
-            onApply: { [weak self] assignments in
-                self?.apply(assignments)
-            },
-            onCancel: { [weak self] in
-                self?.close()
-            }
-        )
+        let custom = Defaults.customLayouts.map { AnyLayoutTemplate($0) }
+        let model = LayoutPickerModel(builtIn: builtInLayouts,
+                                      custom: custom,
+                                      windows: windowManager.enumerateWindows())
+        model.onApply = { [weak self] layout, pairs in self?.apply(layout, pairs) }
+        model.onClose = { [weak self] in self?.close() }
+        self.model = model
 
-        let hosting = NSHostingView(rootView: rootView)
-        hosting.frame = NSRect(x: 0, y: 0, width: 600, height: 500)
+        let hosting = NSHostingView(rootView: LayoutPickerRootView(model: model))
+        hosting.sizingOptions = []
+        hosting.frame = NSRect(origin: .zero, size: Self.size)
         contentView = hosting
-        self.hostingView = hosting
 
-        positionNearFrontWindow()
-        makeKeyAndOrderFront(nil)
-        installClickOutsideMonitor()
+        position()
+        isClosing = false
+        PanelTransition.present(self)
+        makeKey()
+        installMonitors()
     }
 
     override func close() {
-        removeClickOutsideMonitor()
-        super.close()
+        guard !isClosing else { return }
+        isClosing = true
+        removeMonitors()
+        PanelTransition.dismiss(self, shouldOrderOut: { [weak self] in self?.isClosing ?? false })
     }
 
-    private func apply(_ assignments: [(LayoutZone, WindowInfo, NSScreen)]) {
+    /// Clicking another app takes key status away. Treat that like clicking
+    /// outside a popover: the picker goes away.
+    override func resignKey() {
+        super.resignKey()
+        if isVisible && !isClosing { close() }
+    }
+
+    private func apply(_ layout: AnyLayoutTemplate, _ pairs: [(LayoutZone, WindowInfo)]) {
+        let screen = targetScreen ?? NSScreen.main ?? NSScreen.screens[0]
         close()
-        for (zone, window, screen) in assignments {
-            guard let template = assignments.first(where: { $0.1 == window })?.0 else { continue }
-            _ = template  // zone already has unitRect, use it directly
-            let frame = ScreenManager.toQuartz(
-                CGRect(
-                    x: screen.visibleFrame.minX + zone.unitRect.minX * screen.visibleFrame.width,
-                    y: screen.visibleFrame.minY + zone.unitRect.minY * screen.visibleFrame.height,
-                    width:  zone.unitRect.width  * screen.visibleFrame.width,
-                    height: zone.unitRect.height * screen.visibleFrame.height
-                )
-            )
-            windowManager.snap(window, to: frame)
+        for (zone, window) in pairs {
+            windowManager.snap(window, to: layout.quartzFrame(for: zone, on: screen))
         }
     }
 
-    private func positionNearFrontWindow() {
+    /// Centered on the front window's screen, a little above the middle, the
+    /// way Spotlight sits.
+    private func position() {
         let screen: NSScreen
         if let frontApp = NSWorkspace.shared.frontmostApplication,
-           let frontWin = windowManager.enumerateWindows().first(where: { $0.pid == frontApp.processIdentifier }),
-           let s = ScreenManager.bestScreen(for: frontWin.frame) as NSScreen? {
-            screen = s
+           let frontWin = windowManager.enumerateWindows().first(where: { $0.pid == frontApp.processIdentifier }) {
+            screen = ScreenManager.bestScreen(for: frontWin.frame)
         } else {
             screen = NSScreen.main ?? NSScreen.screens[0]
         }
+        targetScreen = screen
         let sv = screen.visibleFrame
         let x = sv.midX - frame.width / 2
-        let y = sv.maxY - frame.height - 40
-        setFrameOrigin(NSPoint(x: x, y: y))
+        let y = min(sv.maxY - frame.height - 24, sv.midY - frame.height / 2 + sv.height * 0.08)
+        setFrameOrigin(NSPoint(x: x, y: max(sv.minY + 24, y)))
     }
 
-    private func installClickOutsideMonitor() {
+    // MARK: Monitors
+
+    private func installMonitors() {
+        removeMonitors()
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
+            guard let self, self.isKeyWindow, !self.isClosing, let model = self.model else { return event }
+            return model.handleKey(event) ? nil : event
+        }
         clickOutsideMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
-            guard let self = self else { return event }
+            guard let self else { return event }
             if !self.frame.contains(NSEvent.mouseLocation) {
                 self.close()
             }
@@ -102,141 +124,218 @@ final class LayoutPickerWindow: NSPanel {
         }
     }
 
-    private func removeClickOutsideMonitor() {
-        if let m = clickOutsideMonitor { NSEvent.removeMonitor(m) }
+    private func removeMonitors() {
+        for m in [keyMonitor, clickOutsideMonitor].compactMap({ $0 }) {
+            NSEvent.removeMonitor(m)
+        }
+        keyMonitor = nil
         clickOutsideMonitor = nil
     }
 }
 
-// MARK: - Root SwiftUI View
+// MARK: - Model
 
-struct LayoutPickerRootView: View {
+final class LayoutPickerModel: ObservableObject {
+
+    enum Step { case chooseLayout, arrange }
+
+    static let columns = 4
+
+    let builtIn: [AnyLayoutTemplate]
+    let custom: [AnyLayoutTemplate]
     let layouts: [AnyLayoutTemplate]
-    let availableWindows: [WindowInfo]
-    let onApply: ([(LayoutZone, WindowInfo, NSScreen)]) -> Void
-    let onCancel: () -> Void
+    /// Open windows, front to back.
+    let windows: [WindowInfo]
 
-    @State private var selectedLayout: AnyLayoutTemplate?
-    @State private var pendingAssignments: [(zone: LayoutZone, window: WindowInfo)] = []
+    @Published var step: Step = .chooseLayout
+    @Published var highlighted = 0
+    @Published private(set) var layout: AnyLayoutTemplate?
+    /// zone id → window
+    @Published var assignments: [String: WindowInfo] = [:]
+    @Published var activeZoneID: String?
 
-    var body: some View {
-        VStack(spacing: 0) {
-            // Header
-            HStack {
-                Image(systemName: "rectangle.split.3x1.fill")
-                    .foregroundColor(.accentColor)
-                Text("Layout Picker")
-                    .font(.headline)
-                Spacer()
-                Button { onCancel() } label: {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.secondary)
-                }
-                .buttonStyle(.plain)
-            }
-            .padding(16)
+    var onApply: (AnyLayoutTemplate, [(LayoutZone, WindowInfo)]) -> Void = { _, _ in }
+    var onClose: () -> Void = {}
 
-            Divider()
-
-            if let layout = selectedLayout {
-                // App picker phase
-                AppPickerView(
-                    layout: layout,
-                    availableWindows: availableWindows,
-                    onAssign: { zone, win in
-                        pendingAssignments.removeAll { $0.zone.id == zone.id }
-                        pendingAssignments.append((zone, win))
-                    },
-                    onApply: {
-                        let screen = NSScreen.main ?? NSScreen.screens[0]
-                        let result = pendingAssignments.map { ($0.zone, $0.window, screen) }
-                        onApply(result)
-                    },
-                    onCancel: {
-                        selectedLayout = nil
-                        pendingAssignments = []
-                    }
-                )
-            } else {
-                // Layout grid phase
-                Text("Choose a layout")
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
-                    .padding(.top, 12)
-
-                ScrollView {
-                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 12), count: 3), spacing: 12) {
-                        ForEach(layouts) { layout in
-                            LayoutCardView(layout: layout)
-                                .onTapGesture {
-                                    // Single-zone layouts (e.g. full screen) skip the
-                                    // app-picker step and apply to the front window.
-                                    if layout.zones.count == 1,
-                                       let frontWin = availableWindows.first {
-                                        let screen = NSScreen.main ?? NSScreen.screens[0]
-                                        let zone = layout.zones[0]
-                                        onApply([(zone, frontWin, screen)])
-                                    } else {
-                                        selectedLayout = layout
-                                    }
-                                }
-                        }
-                    }
-                    .padding(16)
-                }
-
-                Button("Cancel", action: onCancel)
-                    .padding(.bottom, 16)
-            }
-        }
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .clipShape(RoundedRectangle(cornerRadius: 12))
-        .shadow(radius: 20)
+    init(builtIn: [AnyLayoutTemplate], custom: [AnyLayoutTemplate], windows: [WindowInfo]) {
+        self.builtIn = builtIn
+        self.custom = custom
+        self.layouts = builtIn + custom
+        self.windows = windows
     }
-}
 
-private struct LayoutCardView: View {
-    let layout: AnyLayoutTemplate
-    @State private var isHovered = false
+    // MARK: Step 1
 
-    var body: some View {
-        VStack(spacing: 6) {
-            // Use absolute .position(x:y:) inside a clipped GeometryReader so
-            // each zone is anchored to the card's own coordinate space. The
-            // previous offset-from-center math was correct but fragile and
-            // visually overflowed the card background; .position is dead
-            // simple and clipping protects against any future drift.
-            GeometryReader { geo in
-                ZStack(alignment: .topLeading) {
-                    Color.clear
-                    ForEach(layout.zones) { zone in
-                        let w = zone.unitRect.width  * geo.size.width
-                        let h = zone.unitRect.height * geo.size.height
-                        // unitRect uses Y-up (0 = bottom). Flip into SwiftUI's
-                        // Y-down coordinate space for the card.
-                        let x = zone.unitRect.minX * geo.size.width
-                        let y = geo.size.height - (zone.unitRect.minY + zone.unitRect.height) * geo.size.height
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(Color.accentColor.opacity(isHovered ? 0.32 : 0.16))
-                            .overlay(
-                                RoundedRectangle(cornerRadius: 3)
-                                    .strokeBorder(Color.accentColor.opacity(0.65), lineWidth: 1)
-                            )
-                            .frame(width: max(0, w - 3), height: max(0, h - 3))
-                            .position(x: x + w / 2, y: y + h / 2)
-                    }
-                }
-            }
-            .frame(height: 60)
-            .background(Color.secondary.opacity(0.08), in: RoundedRectangle(cornerRadius: 6))
-            .clipShape(RoundedRectangle(cornerRadius: 6))
+    func choose(_ index: Int) {
+        guard layouts.indices.contains(index) else { return }
+        highlighted = index
+        let chosen = layouts[index]
 
-            Text(layout.name)
-                .font(.caption2)
-                .lineLimit(1)
+        // One-zone layouts (Full Screen) have nothing to arrange: apply to
+        // the front window straight away.
+        if chosen.zones.count == 1 {
+            if let front = windows.first { onApply(chosen, [(chosen.zones[0], front)]) }
+            return
         }
-        .padding(8)
-        .background(isHovered ? Color.accentColor.opacity(0.08) : Color.clear, in: RoundedRectangle(cornerRadius: 8))
-        .onHover { isHovered = $0 }
+
+        layout = chosen
+        assignments = Self.suggestedAssignments(for: chosen, windows: windows)
+        let zones = Self.readingOrder(chosen.zones)
+        activeZoneID = zones.first(where: { assignments[$0.id] == nil })?.id ?? zones.first?.id
+        withAnimation(Theme.Motion.snappy) { step = .arrange }
+    }
+
+    // MARK: Step 2
+
+    func back() {
+        withAnimation(Theme.Motion.snappy) { step = .chooseLayout }
+    }
+
+    /// Put `window` in the active zone. A window can only be in one zone, so
+    /// if it was somewhere else the two zones swap occupants.
+    func assign(_ window: WindowInfo) {
+        guard let zoneID = activeZoneID else { return }
+        withAnimation(Theme.Motion.snappy) {
+            let previous = assignments[zoneID]
+            if let otherZone = assignments.first(where: { $0.value == window && $0.key != zoneID })?.key {
+                assignments[otherZone] = previous
+            }
+            assignments[zoneID] = window
+            advanceToNextEmptyZone(after: zoneID)
+        }
+    }
+
+    func clearActiveZone() {
+        guard let zoneID = activeZoneID else { return }
+        withAnimation(Theme.Motion.snappy) { _ = assignments.removeValue(forKey: zoneID) }
+    }
+
+    func selectZone(_ zoneID: String) {
+        withAnimation(Theme.Motion.snappy) { activeZoneID = zoneID }
+    }
+
+    func apply() {
+        guard let layout else { return }
+        let pairs = layout.zones.compactMap { zone in assignments[zone.id].map { (zone, $0) } }
+        guard !pairs.isEmpty else { return }
+        onApply(layout, pairs)
+    }
+
+    /// Zone label a window is currently assigned to, for the window list.
+    func zoneLabel(for window: WindowInfo) -> String? {
+        guard let layout, let id = assignments.first(where: { $0.value == window })?.key else { return nil }
+        return layout.zones.first(where: { $0.id == id })?.label
+    }
+
+    var activeZone: LayoutZone? {
+        layout?.zones.first(where: { $0.id == activeZoneID })
+    }
+
+    private func advanceToNextEmptyZone(after zoneID: String) {
+        guard let layout else { return }
+        let zones = Self.readingOrder(layout.zones)
+        guard let start = zones.firstIndex(where: { $0.id == zoneID }) else { return }
+        for offset in 1..<max(zones.count, 1) {
+            let zone = zones[(start + offset) % zones.count]
+            if assignments[zone.id] == nil {
+                activeZoneID = zone.id
+                return
+            }
+        }
+    }
+
+    private func cycleZone(by delta: Int) {
+        guard let layout else { return }
+        let zones = Self.readingOrder(layout.zones)
+        guard !zones.isEmpty else { return }
+        let current = zones.firstIndex(where: { $0.id == activeZoneID }) ?? 0
+        let next = (current + delta + zones.count) % zones.count
+        selectZone(zones[next].id)
+    }
+
+    // MARK: Smart defaults
+
+    /// The biggest zone gets the frontmost window (the one you were just
+    /// using usually deserves the main slot), the next biggest the next
+    /// window, and so on. Ties go in reading order.
+    static func suggestedAssignments(for layout: AnyLayoutTemplate, windows: [WindowInfo]) -> [String: WindowInfo] {
+        let reading = readingOrder(layout.zones)
+        let byArea = reading.enumerated().sorted { a, b in
+            let areaA = a.element.unitRect.width * a.element.unitRect.height
+            let areaB = b.element.unitRect.width * b.element.unitRect.height
+            if abs(areaA - areaB) > 0.0001 { return areaA > areaB }
+            return a.offset < b.offset
+        }.map(\.element)
+        var result: [String: WindowInfo] = [:]
+        for (zone, window) in zip(byArea, windows) {
+            result[zone.id] = window
+        }
+        return result
+    }
+
+    /// Top-to-bottom, then left-to-right. `unitRect` is Y-up, so a higher
+    /// maxY means nearer the top of the screen.
+    static func readingOrder(_ zones: [LayoutZone]) -> [LayoutZone] {
+        zones.sorted { a, b in
+            if abs(a.unitRect.maxY - b.unitRect.maxY) > 0.001 { return a.unitRect.maxY > b.unitRect.maxY }
+            return a.unitRect.minX < b.unitRect.minX
+        }
+    }
+
+    // MARK: Keyboard
+
+    private enum Key {
+        static let tab: UInt16 = 48, space: UInt16 = 49, delete: UInt16 = 51, escape: UInt16 = 53
+        static let returnKey: UInt16 = 36, enter: UInt16 = 76, forwardDelete: UInt16 = 117
+        static let left: UInt16 = 123, right: UInt16 = 124, down: UInt16 = 125, up: UInt16 = 126
+    }
+
+    /// Returns true when the key was handled.
+    func handleKey(_ event: NSEvent) -> Bool {
+        let mods = event.modifierFlags.intersection([.command, .control, .option])
+        if mods == .command, event.charactersIgnoringModifiers == "w" {
+            onClose()
+            return true
+        }
+        guard mods.isEmpty else { return false }
+
+        let digit = event.charactersIgnoringModifiers.flatMap { Int($0) }.flatMap { (1...9).contains($0) ? $0 : nil }
+
+        switch step {
+        case .chooseLayout:
+            if let digit { choose(digit - 1); return true }
+            switch event.keyCode {
+            case Key.escape:                       onClose()
+            case Key.returnKey, Key.enter, Key.space: choose(highlighted)
+            case Key.left:                         moveHighlight(by: -1)
+            case Key.right:                        moveHighlight(by: 1)
+            case Key.up:                           moveHighlight(by: -Self.columns)
+            case Key.down:                         moveHighlight(by: Self.columns)
+            default:                               return false
+            }
+            return true
+
+        case .arrange:
+            if let digit {
+                if windows.indices.contains(digit - 1) { assign(windows[digit - 1]) }
+                return true
+            }
+            switch event.keyCode {
+            case Key.escape:                 back()
+            case Key.returnKey, Key.enter:   apply()
+            case Key.tab:                    cycleZone(by: event.modifierFlags.contains(.shift) ? -1 : 1)
+            case Key.right, Key.down:        cycleZone(by: 1)
+            case Key.left, Key.up:           cycleZone(by: -1)
+            case Key.delete, Key.forwardDelete: clearActiveZone()
+            default:                         return false
+            }
+            return true
+        }
+    }
+
+    private func moveHighlight(by delta: Int) {
+        let next = highlighted + delta
+        guard layouts.indices.contains(next) else { return }
+        highlighted = next
     }
 }

@@ -35,6 +35,21 @@ struct LayoutZone: Identifiable, Hashable, Codable {
         try c.encode(unitRect.width,  forKey: .unitW)
         try c.encode(unitRect.height, forKey: .unitH)
     }
+
+    // Spelled out because CGRect is only Hashable in the macOS 15+ SDK; this
+    // keeps the project building with older SDKs and Command Line Tools.
+    static func == (lhs: LayoutZone, rhs: LayoutZone) -> Bool {
+        lhs.id == rhs.id && lhs.label == rhs.label && lhs.unitRect == rhs.unitRect
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(label)
+        hasher.combine(unitRect.minX)
+        hasher.combine(unitRect.minY)
+        hasher.combine(unitRect.width)
+        hasher.combine(unitRect.height)
+    }
 }
 
 protocol LayoutTemplate: Identifiable {
@@ -46,40 +61,41 @@ protocol LayoutTemplate: Identifiable {
 }
 
 extension LayoutTemplate {
-    /// Compute the AppKit-coordinate (bottom-left origin) frame for a zone on a given screen.
-    func appKitFrame(for zone: LayoutZone, on screen: NSScreen) -> CGRect {
-        let v = screen.visibleFrame
-        return CGRect(
-            x: v.minX + zone.unitRect.minX * v.width,
-            y: v.minY + zone.unitRect.minY * v.height,
-            width:  zone.unitRect.width  * v.width,
-            height: zone.unitRect.height * v.height
-        )
+    /// Compute the AppKit-coordinate (bottom-left origin) frame for a zone on
+    /// a given screen, with the window gap applied (full gap at screen edges,
+    /// half a gap between neighbouring zones). Pass `gap: 0` for the raw zone.
+    func appKitFrame(for zone: LayoutZone, on screen: NSScreen,
+                     gap: CGFloat = Defaults.windowGap) -> CGRect {
+        appKitFrame(for: zone, in: screen.visibleFrame, gap: gap)
     }
 
-    /// Compute the Quartz-coordinate frame (top-left origin) suitable for AX operations.
-    func quartzFrame(for zone: LayoutZone, on screen: NSScreen) -> CGRect {
-        return ScreenManager.toQuartz(appKitFrame(for: zone, on: screen))
+    /// Compute the Quartz-coordinate frame (top-left origin) suitable for AX
+    /// operations, with the window gap applied.
+    func quartzFrame(for zone: LayoutZone, on screen: NSScreen,
+                     gap: CGFloat = Defaults.windowGap) -> CGRect {
+        quartzFrame(for: zone, in: screen.visibleFrame, primaryScreenHeight: ScreenManager.primaryScreenHeight, gap: gap)
+    }
+
+    func appKitFrame(for zone: LayoutZone, in visibleFrame: CGRect, gap: CGFloat) -> CGRect {
+        WindowGeometry.frame(unitRect: zone.unitRect, in: visibleFrame, gap: gap)
+    }
+
+    func quartzFrame(for zone: LayoutZone, in visibleFrame: CGRect, primaryScreenHeight: CGFloat, gap: CGFloat) -> CGRect {
+        ScreenManager.toQuartz(appKitFrame(for: zone, in: visibleFrame, gap: gap), primaryHeight: primaryScreenHeight)
     }
 }
 
 /// Type-erased wrapper so mixed layout arrays can be used in SwiftUI
-struct AnyLayoutTemplate: Identifiable {
+struct AnyLayoutTemplate: LayoutTemplate {
     let id: String
     let name: String
     let icon: String
     let zones: [LayoutZone]
-    private let _quartzFrame: (LayoutZone, NSScreen) -> CGRect
 
     init<T: LayoutTemplate>(_ layout: T) {
         id    = layout.id
         name  = layout.name
         icon  = layout.icon
         zones = layout.zones
-        _quartzFrame = { layout.quartzFrame(for: $0, on: $1) }
-    }
-
-    func quartzFrame(for zone: LayoutZone, on screen: NSScreen) -> CGRect {
-        _quartzFrame(zone, screen)
     }
 }

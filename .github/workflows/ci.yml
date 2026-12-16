@@ -1,0 +1,94 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  mac:
+    name: Mac app
+    runs-on: macos-15
+    timeout-minutes: 40
+    env:
+      # Ad-hoc signing: CI has no Apple Developer certificate.
+      SIGNING: CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM=
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Select the newest stable Xcode
+        run: |
+          xcode="$(printf '%s\n' /Applications/Xcode_*.app | grep -vi beta | sort -V | tail -1)"
+          sudo xcode-select -s "$xcode"
+          xcodebuild -version
+
+      - name: SwiftLint (strict)
+        run: scripts/lint.sh
+
+      - name: Unit tests without Xcode (scripts/test.sh)
+        run: scripts/test.sh
+
+      - name: Generate the Xcode project
+        run: |
+          brew install xcodegen actionlint shellcheck
+          actionlint
+          shellcheck -x scripts/*.sh scripts/lib/common.sh
+          xcodegen generate
+          git diff --exit-code -- Info.plist
+
+      - name: Unit tests (Debug)
+        run: |
+          set -o pipefail
+          # shellcheck disable=SC2086
+          xcodebuild test -project Slab.xcodeproj -scheme Slab -destination 'platform=macOS' \
+            -derivedDataPath build/DerivedData $SIGNING -quiet
+
+      - name: Build Release (direct download)
+        run: |
+          # shellcheck disable=SC2086
+          xcodebuild build -project Slab.xcodeproj -scheme Slab -configuration Release \
+            -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData $SIGNING -quiet
+
+      - name: Verify the Release app and package a test DMG
+        run: scripts/package-dmg.sh build/DerivedData/Build/Products/Release/Slab.app
+
+      - name: Build AppStore (Mac App Store)
+        run: |
+          # shellcheck disable=SC2086
+          xcodebuild build -project Slab.xcodeproj -scheme "Slab App Store" -configuration AppStore \
+            -destination 'generic/platform=macOS' -derivedDataPath build/DerivedData $SIGNING -quiet
+
+      - name: Check sandbox entitlement, private window API and helper exclusion
+        run: |
+          app=build/DerivedData/Build/Products/AppStore/Slab.app
+          codesign --verify --strict --deep "$app"
+          strings "$app/Contents/MacOS/Slab" > "$RUNNER_TEMP/slab-symbols"
+          if grep -q _AXUIElementGetWindow "$RUNNER_TEMP/slab-symbols"; then
+            echo "::error::The App Store build references the private _AXUIElementGetWindow."
+            exit 1
+          fi
+          codesign -d --xml --entitlements - "$app" > "$RUNNER_TEMP/entitlements.plist"
+          sandbox="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")"
+          if [[ "$sandbox" != true ]]; then
+            echo "::error::The App Store build isn't sandboxed."
+            exit 1
+          fi
+          if [ -e "$app/Contents/Helpers/slab-mcp" ]; then
+            echo "::error::The App Store build must not embed the slab-mcp helper."
+            exit 1
+          fi
+
+      - name: Local build script (no Xcode project)
+        run: |
+          scripts/run-local.sh --no-open
+          python3 scripts/verify-app.py build/Slab.app

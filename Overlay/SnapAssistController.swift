@@ -118,6 +118,7 @@ final class SnapAssistPickerWindow: NSPanel {
     private let zone: LayoutZone
     private let screenRef: NSScreen
     private let candidates: [WindowInfo]
+    private var isDismissing = false
 
     var onPick: ((WindowInfo) -> Void)?
     var onSkip: (() -> Void)?
@@ -133,21 +134,14 @@ final class SnapAssistPickerWindow: NSPanel {
         self.screenRef  = screen
         self.candidates = candidates
 
-        let v = screen.visibleFrame
-        let zoneRect = NSRect(
-            x: v.minX + zone.unitRect.minX * v.width,
-            y: v.minY + zone.unitRect.minY * v.height,
-            width:  zone.unitRect.width  * v.width,
-            height: zone.unitRect.height * v.height
-        )
+        // The zone as the window will actually fill it, window gaps included.
+        let zoneRect = layout.appKitFrame(for: zone, on: screen)
 
-        let margin: CGFloat = 20
-        let maxW: CGFloat   = 360
-        let maxH: CGFloat   = 440
-        let minW: CGFloat   = 240
-        let minH: CGFloat   = 220
-        let w = min(max(zoneRect.width  - margin * 2, minW), maxW)
-        let h = min(max(zoneRect.height - margin * 2, minH), maxH)
+        // Sized to the zone it fills, within limits: big enough for a few
+        // rows of tiles, never so big it hides the zone it's offering to fill.
+        let margin: CGFloat = 24
+        let w = min(max(zoneRect.width  - margin * 2, 260), 380)
+        let h = min(max(zoneRect.height - margin * 2, 240), 420)
         let rect = NSRect(
             x: zoneRect.midX - w / 2,
             y: zoneRect.midY - h / 2,
@@ -170,101 +164,94 @@ final class SnapAssistPickerWindow: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .transient, .fullScreenAuxiliary]
 
         let root = SnapAssistPickerView(
-            zoneLabel: zone.label,
+            layout: layout,
+            zone: zone,
             candidates: candidates,
             onPick: { [weak self] win in self?.onPick?(win) },
             onSkip: { [weak self] in self?.onSkip?() }
         )
         let hosting = NSHostingView(rootView: root)
+        hosting.sizingOptions = []
         hosting.frame = NSRect(origin: .zero, size: rect.size)
         contentView = hosting
     }
 
     func present() {
-        alphaValue = 0
-        orderFrontRegardless()
-        NSAnimationContext.runAnimationGroup { ctx in
-            ctx.duration = 0.14
-            ctx.timingFunction = CAMediaTimingFunction(name: .easeOut)
-            animator().alphaValue = 1
-        }
+        isDismissing = false
+        PanelTransition.present(self)
     }
 
     func dismiss() {
-        guard isVisible else { return }
-        NSAnimationContext.runAnimationGroup({ ctx in
-            ctx.duration = 0.08
-            animator().alphaValue = 0
-        }, completionHandler: { [weak self] in
-            self?.orderOut(nil)
+        guard isVisible, !isDismissing else { return }
+        isDismissing = true
+        PanelTransition.dismiss(self, duration: 0.1, shouldOrderOut: { [weak self] in
+            self?.isDismissing ?? false
         })
     }
 
     override var canBecomeKey: Bool { true }
 }
 
-private struct SnapAssistPickerView: View {
-    let zoneLabel: String
+// MARK: - Picker view
+
+/// "Fill this zone": a glyph of the layout with the target zone lit, then a
+/// grid of the other open windows as large, easy-to-hit tiles.
+struct SnapAssistPickerView: View {
+    let layout: AnyLayoutTemplate
+    let zone: LayoutZone
     let candidates: [WindowInfo]
     let onPick: (WindowInfo) -> Void
     let onSkip: () -> Void
 
+    private let columns = [GridItem(.adaptive(minimum: 100, maximum: 160), spacing: Theme.Space.s)]
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "rectangle.inset.filled")
-                    .foregroundColor(.accentColor)
-                Text("Pick a window for ")
-                    .font(.system(size: 12, weight: .regular))
-                    .foregroundColor(.secondary)
-                + Text(zoneLabel)
-                    .font(.system(size: 12, weight: .semibold))
-                Spacer()
-                Button(action: onSkip) {
-                    Image(systemName: "xmark.circle.fill")
+            HStack(spacing: Theme.Space.m) {
+                LayoutGlyph(zones: layout.zones, highlightedZone: zone.id, gap: 2, radius: 2.5)
+                    .frame(width: 38, height: 24)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Fill \(zone.label)")
+                        .font(Theme.Typeface.title)
+                    Text("Choose a window for this zone")
+                        .font(Theme.Typeface.caption)
                         .foregroundStyle(.secondary)
-                        .font(.system(size: 14))
                 }
-                .buttonStyle(.plain)
-                .help("Skip this zone")
+                Spacer(minLength: 0)
+                PanelCloseButton(help: "Skip this zone", action: onSkip)
             }
-            .padding(12)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.top, Theme.Space.l)
+            .padding(.bottom, Theme.Space.m)
 
-            Divider()
-
-            ScrollView(.vertical, showsIndicators: true) {
-                LazyVStack(spacing: 1) {
+            ScrollView(.vertical, showsIndicators: false) {
+                LazyVGrid(columns: columns, spacing: Theme.Space.s) {
                     ForEach(candidates) { win in
-                        WindowCandidateRow(window: win) { onPick(win) }
+                        WindowTile(window: win) { onPick(win) }
                     }
                 }
-                .padding(.vertical, 6)
-                .padding(.horizontal, 6)
+                .padding(.horizontal, Theme.Space.m)
+                .padding(.bottom, Theme.Space.m)
             }
-
-            Divider()
 
             HStack {
-                Text("Esc to dismiss")
-                    .font(.system(size: 10))
-                    .foregroundStyle(.tertiary)
+                KeyHint(keys: ["esc"], label: "Dismiss all")
                 Spacer()
                 Button("Skip", action: onSkip)
-                    .buttonStyle(.bordered)
-                    .controlSize(.small)
+                    .buttonStyle(.plain)
+                    .font(Theme.Typeface.label)
+                    .foregroundStyle(.secondary)
             }
-            .padding(10)
+            .padding(.horizontal, Theme.Space.l)
+            .padding(.vertical, Theme.Space.m)
+            .background(Color.primary.opacity(0.03))
         }
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 12))
-        .overlay(
-            RoundedRectangle(cornerRadius: 12)
-                .strokeBorder(Color.secondary.opacity(0.25), lineWidth: 1)
-        )
-        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .glassPanel()
     }
 }
 
-private struct WindowCandidateRow: View {
+/// One window to choose: big app icon, app name, window title.
+private struct WindowTile: View {
     let window: WindowInfo
     let onSelect: () -> Void
 
@@ -272,39 +259,33 @@ private struct WindowCandidateRow: View {
 
     var body: some View {
         Button(action: onSelect) {
-            HStack(spacing: 10) {
-                if let icon = window.appIcon {
-                    Image(nsImage: icon)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(width: 22, height: 22)
-                } else {
-                    Image(systemName: "app.dashed")
-                        .frame(width: 22, height: 22)
-                        .foregroundStyle(.secondary)
-                }
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(window.appName)
-                        .font(.system(size: 12, weight: .medium))
-                        .lineLimit(1)
-                    if !window.windowTitle.isEmpty && window.windowTitle != window.appName {
-                        Text(window.windowTitle)
-                            .font(.system(size: 10))
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                }
-                Spacer(minLength: 0)
+            VStack(spacing: 5) {
+                AppIconView(icon: window.appIcon, size: 40)
+                    .shadow(color: .black.opacity(hovering ? 0.18 : 0.08), radius: hovering ? 5 : 2, y: 1)
+                Text(window.appName)
+                    .font(.system(size: 11, weight: .semibold))
+                    .lineLimit(1)
+                Text(subtitle)
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-            .background(
-                RoundedRectangle(cornerRadius: 6)
-                    .fill(hovering ? Color.accentColor.opacity(0.15) : Color.clear)
-            )
+            .padding(.vertical, Theme.Space.m)
+            .padding(.horizontal, Theme.Space.s)
+            .frame(maxWidth: .infinity)
+            .cardSurface(highlighted: hovering)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressableStyle())
         .onHover { hovering = $0 }
+        .animation(Theme.Motion.hover, value: hovering)
+        .help(window.windowTitle.isEmpty ? window.appName : window.windowTitle)
+        .accessibilityLabel("\(window.appName), \(subtitle)")
+    }
+
+    /// The window title, or a quiet placeholder so every tile is the same
+    /// height and the grid stays even.
+    private var subtitle: String {
+        let title = window.windowTitle
+        return title.isEmpty || title == window.appName ? "Window" : title
     }
 }

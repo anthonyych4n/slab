@@ -26,5 +26,14 @@ xcuserdata/
 dist/
 *.dmg
 
+# Private Apple signing material
+*.p8
+*.p12
+*.mobileprovision
+*.provisionprofile
+*.keychain-db
 
 .claude
+# Coverage / profiling output
+*.profraw
+*.profdata

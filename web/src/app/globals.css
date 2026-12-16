@@ -1,0 +1,268 @@
+@import "tailwindcss";
+
+/*
+ * Slab design tokens. Mirrors `Design/Theme.swift` in the Mac app:
+ * concentric radii (zone 4 → card 10 → panel 20), one accent, glass surfaces.
+ */
+:root {
+  color-scheme: light dark;
+
+  --bg: #f5f5f7;
+  --bg-raised: #ffffff;
+  --fg: #1d1d1f;
+  --fg-muted: rgb(60 60 67 / 0.78);
+  --fg-subtle: rgb(60 60 67 / 0.6);
+  --hairline: rgb(0 0 0 / 0.1);
+  --fill: rgb(0 0 0 / 0.05);
+  --fill-strong: rgb(0 0 0 / 0.08);
+
+  /* System blue. Fills, zones, glows and borders use --accent. Text links and
+     button backgrounds use the deeper shades so white/blue text passes WCAG AA. */
+  --accent: #007aff;
+  --accent-text: #0066cc;
+  --accent-button: #0071e3;
+  --accent-button-hover: #0077ed;
+
+  /* Glass: translucent fill, dark outer hairline, lit inner top edge. */
+  --glass: rgb(255 255 255 / 0.66);
+  --glass-strong: rgb(250 250 252 / 0.82);
+  --glass-edge: 0 0 0 0.5px rgb(0 0 0 / 0.12);
+  --glass-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.7), inset 0 0 0 0.5px rgb(255 255 255 / 0.25);
+  --sh-panel: 0 12px 40px -8px rgb(0 0 0 / 0.22), 0 2px 8px -2px rgb(0 0 0 / 0.08);
+  --sh-window: 0 18px 50px -12px rgb(0 0 0 / 0.35), 0 4px 12px -4px rgb(0 0 0 / 0.12);
+  --sh-card:
+    0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06), 0 2px 4px 0 rgb(0 0 0 / 0.04);
+  --sh-card-hover:
+    0 0 0 1px rgb(0 0 0 / 0.08), 0 1px 2px -1px rgb(0 0 0 / 0.08), 0 4px 12px 0 rgb(0 0 0 / 0.06);
+
+  /* Layout glyph zones. */
+  --zone-idle: rgb(0 0 0 / 0.13);
+  --zone-considered: rgb(0 122 255 / 0.24);
+  --zone-edge: rgb(0 0 0 / 0.06);
+
+  /* Mock desktop wallpaper. */
+  --wall-a: #c9dcf7;
+  --wall-b: #e8e1f5;
+  --wall-c: #d9efe9;
+  --window-bg: #ffffff;
+  --window-chrome: #f3f3f5;
+  --skeleton: rgb(0 0 0 / 0.08);
+  --skeleton-strong: rgb(0 0 0 / 0.14);
+
+  --font-system:
+    -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro", Inter, "Segoe UI", system-ui,
+    sans-serif;
+  --mono-stack: ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0d;
+    --bg-raised: #161618;
+    --fg: #f5f5f7;
+    --fg-muted: rgb(235 235 245 / 0.7);
+    --fg-subtle: rgb(235 235 245 / 0.55);
+    --hairline: rgb(255 255 255 / 0.1);
+    --fill: rgb(255 255 255 / 0.06);
+    --fill-strong: rgb(255 255 255 / 0.1);
+
+    --accent: #0a84ff;
+    --accent-text: #4aa3ff;
+    --accent-button: #0071e3;
+    --accent-button-hover: #0a7cf0;
+
+    --glass: rgb(36 36 40 / 0.62);
+    --glass-strong: rgb(30 30 34 / 0.82);
+    --glass-edge: 0 0 0 0.5px rgb(0 0 0 / 0.6), 0 0 0 1px rgb(255 255 255 / 0.06);
+    --glass-highlight: inset 0 1px 0 0 rgb(255 255 255 / 0.16), inset 0 0 0 0.5px rgb(255 255 255 / 0.05);
+    --sh-panel: 0 16px 48px -8px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.4);
+    --sh-window: 0 20px 56px -12px rgb(0 0 0 / 0.7), 0 0 0 0.5px rgb(255 255 255 / 0.1);
+    --sh-card: 0 0 0 1px rgb(255 255 255 / 0.08);
+    --sh-card-hover: 0 0 0 1px rgb(255 255 255 / 0.14);
+
+    --zone-idle: rgb(255 255 255 / 0.13);
+    --zone-considered: rgb(10 132 255 / 0.28);
+    --zone-edge: rgb(255 255 255 / 0.06);
+
+    --wall-a: #1b2a4a;
+    --wall-b: #2b2140;
+    --wall-c: #12302c;
+    --window-bg: #1e1e21;
+    --window-chrome: #2a2a2e;
+    --skeleton: rgb(255 255 255 / 0.08);
+    --skeleton-strong: rgb(255 255 255 / 0.15);
+  }
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-raised: var(--bg-raised);
+  --color-fg: var(--fg);
+  --color-muted: var(--fg-muted);
+  --color-subtle: var(--fg-subtle);
+  --color-hairline: var(--hairline);
+  --color-fill: var(--fill);
+  --color-fill-strong: var(--fill-strong);
+  --color-accent: var(--accent);
+  --color-accent-text: var(--accent-text);
+  --color-accent-button: var(--accent-button);
+  --color-accent-button-hover: var(--accent-button-hover);
+  --font-sans: var(--font-system);
+  --font-mono: var(--mono-stack);
+  --radius-zone: 4px;
+  --radius-card: 10px;
+  --radius-panel: 20px;
+  --radius-row: 7px;
+  --shadow-card: var(--sh-card);
+  --shadow-card-hover: var(--sh-card-hover);
+  --shadow-panel: var(--sh-panel);
+  --shadow-window: var(--sh-window);
+}
+
+html {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  scroll-behavior: smooth;
+  scroll-padding-top: 72px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+body {
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-system);
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+p,
+li,
+dd,
+figcaption {
+  text-wrap: pretty;
+}
+
+/* One focus ring everywhere: accent, offset. In the base layer so components
+   can move it (e.g. onto an inner element) with utilities. */
+@layer base {
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  /* Frosted glass surface. Pair with a radius utility. */
+  .glass {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(24px) saturate(180%);
+    backdrop-filter: blur(24px) saturate(180%);
+    box-shadow: var(--glass-edge), var(--glass-highlight), var(--sh-panel);
+  }
+  .glass-flat {
+    background: var(--glass);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+    backdrop-filter: blur(20px) saturate(180%);
+    box-shadow: var(--glass-edge), var(--glass-highlight);
+  }
+
+  .wallpaper {
+    background:
+      radial-gradient(120% 90% at 8% 0%, var(--wall-a) 0%, transparent 60%),
+      radial-gradient(90% 80% at 100% 20%, var(--wall-b) 0%, transparent 65%),
+      radial-gradient(110% 90% at 50% 110%, var(--wall-c) 0%, transparent 60%),
+      var(--wall-b);
+  }
+
+  /* Keycap, as in the Mac app's shortcut recorder. */
+  .keycap {
+    display: inline-flex;
+    min-width: 1.75em;
+    height: 1.75em;
+    align-items: center;
+    justify-content: center;
+    padding: 0 0.45em;
+    border-radius: 6px;
+    background: var(--bg-raised);
+    color: var(--fg);
+    font-family: var(--font-system);
+    font-size: 0.8125rem;
+    font-weight: 500;
+    line-height: 1;
+    box-shadow:
+      0 0 0 0.5px var(--hairline),
+      0 1px 0 0 var(--fill-strong),
+      inset 0 -1px 0 0 var(--fill);
+  }
+
+  /* Layout glyph zone states (Theme.swift ZoneTile). */
+  .zone {
+    border-radius: var(--radius-zone);
+    background: var(--zone-idle);
+    box-shadow: inset 0 0 0 0.5px var(--zone-edge);
+    transition: background-color 120ms ease-out;
+  }
+  .zone[data-state="considered"] {
+    background: var(--zone-considered);
+  }
+  .zone[data-state="highlighted"] {
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 50%),
+      var(--accent);
+  }
+  /* Hover-driven glyphs (gallery, feature cards): card hover tints all zones,
+     zone hover lights one. */
+  .glyph-hover:hover .zone {
+    background: var(--zone-considered);
+  }
+  .glyph-hover .zone:hover {
+    background:
+      linear-gradient(to bottom, rgb(255 255 255 / 0.28), rgb(255 255 255 / 0) 50%),
+      var(--accent);
+  }
+
+  /* Snap preview: frosted, 2px accent border, faint accent glow. */
+  .snap-preview {
+    border-radius: 14px;
+    background: color-mix(in srgb, var(--accent) 14%, var(--glass));
+    -webkit-backdrop-filter: blur(18px) saturate(170%);
+    backdrop-filter: blur(18px) saturate(170%);
+    box-shadow:
+      inset 0 0 0 2px var(--accent),
+      inset 0 1px 0 2px rgb(255 255 255 / 0.25),
+      0 0 0 4px color-mix(in srgb, var(--accent) 12%, transparent),
+      0 0 32px 0 color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+}
+
+/* Hero entrance: a one-time staged sequence, so CSS keyframes (no JS needed
+   before the headline shows). Each element sets its own animation-delay. */
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+    filter: blur(4px);
+  }
+}
+.hero-in {
+  animation: hero-in 700ms cubic-bezier(0.2, 0.9, 0.25, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  @keyframes hero-in-fade {
+    from {
+      opacity: 0;
+    }
+  }
+  .hero-in {
+    animation: hero-in-fade 300ms ease-out both;
+  }
+}

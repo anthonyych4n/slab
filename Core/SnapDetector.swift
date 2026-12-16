@@ -4,6 +4,11 @@ final class SnapDetector {
 
     private enum DragState {
         case idle
+        /// Mouse is down on a window, but we don't know yet whether the
+        /// drag is moving it (vs. selecting text, resizing...). `downFrame`
+        /// is the window's frame at mouse-down; `checks` counts how many
+        /// drag events have been inconclusive.
+        case pending(window: WindowInfo, downFrame: CGRect, checks: Int)
         case dragging(window: WindowInfo)
         case inEdgeZone(window: WindowInfo, zone: SnapZone, screen: NSScreen)
         case inFlyoutZone(window: WindowInfo, hit: SnapFlyoutWindow.ZoneHit, screen: NSScreen, frame: CGRect)
@@ -32,6 +37,11 @@ final class SnapDetector {
     private let flyoutCloseDelay: TimeInterval = 0.35
 
     private let minDragDistance: CGFloat = 8
+
+    /// Mouse-down is handled asynchronously, so by then the window may have
+    /// moved a little. Allowance for that when deciding whether a window is
+    /// still where Slab snapped it (its size must still match exactly).
+    private let mouseDownLatencyAllowance: CGFloat = 16
 
     var onDidSnap: ((_ layout: AnyLayoutTemplate,
                      _ zone: LayoutZone,
@@ -88,13 +98,16 @@ final class SnapDetector {
             return
         }
         let qPt = quartzPoint()
-        guard let win = titleBarWindow(at: qPt) else {
+        // Any window under the cursor is a candidate: whether this is a
+        // window drag is decided once the mouse has moved (see
+        // handleMouseDragged), by checking whether the window moved with it.
+        guard let win = windowManager.window(at: qPt) else {
             state = .idle
             dragStart = nil
             return
         }
         dragStart = qPt
-        state = .dragging(window: win)
+        state = .pending(window: win, downFrame: win.frame, checks: 0)
     }
 
     private func handleMouseDragged(_ event: NSEvent) {
@@ -106,11 +119,30 @@ final class SnapDetector {
         switch state {
         case .idle:
             return
-        case .dragging(let w):
-            if let start = dragStart {
-                let dist = hypot(qPt.x - start.x, qPt.y - start.y)
-                if dist < minDragDistance { return }
+        case .pending(let w, let downFrame, let checks):
+            guard let start = dragStart else { state = .idle; return }
+            let dist = hypot(qPt.x - start.x, qPt.y - start.y)
+            if dist < minDragDistance { return }
+            // One cheap window-server query per drag event, only until the
+            // drag is classified (a few events at most); no AX here.
+            let decision = DragMoveDetector.decide(
+                downFrame: downFrame,
+                current: windowManager.currentBounds(of: w.id),
+                checks: checks,
+                distance: dist)
+            switch decision {
+            case .undecided:
+                state = .pending(window: w, downFrame: downFrame, checks: checks + 1)
+                return
+            case .notAMove:
+                state = .idle
+                dragStart = nil
+                return
+            case .windowMoved:
+                window = beginWindowDrag(w, downFrame: downFrame, grab: start, cursor: qPt)
+                state = .dragging(window: window)
             }
+        case .dragging(let w):
             window = w
         case .inEdgeZone(let w, _, _):
             window = w
@@ -149,7 +181,7 @@ final class SnapDetector {
         // hot-zone and the chooser, so the user can drag from edge into
         // flyout in one motion.
         if let anchor = hit.flyoutAnchor {
-            flyoutWindow.show(on: screen, anchor: anchor, cursor: akPt)
+            flyoutWindow.show(on: screen, anchor: anchor, cursor: akPt, window: window)
         } else if !overFlyoutSticky, flyoutWindow.isVisible {
             // Cursor wandered off the triggering edge and out of the flyout's
             // sticky region. Apply a small close-delay to absorb jitter — if
@@ -166,14 +198,14 @@ final class SnapDetector {
         if let fHit = flyoutWindow.zoneAt(screenPoint: akPt) {
             flyoutWindow.updateHover(screenPoint: akPt)
             let zoneQuartz = fHit.layout.quartzFrame(for: fHit.zone, on: screen)
-            previewWindow.show(at: ScreenManager.toAppKit(zoneQuartz), animated: true)
+            previewWindow.show(at: ScreenManager.toAppKit(zoneQuartz), animated: true, window: window)
             state = .inFlyoutZone(window: window, hit: fHit, screen: screen, frame: zoneQuartz)
             return
         }
         flyoutWindow.updateHover(screenPoint: akPt)
 
         if hit.zone != .none, let frame = ScreenManager.frame(for: hit.zone, on: screen) {
-            previewWindow.show(at: ScreenManager.toAppKit(frame), animated: true)
+            previewWindow.show(at: ScreenManager.toAppKit(frame), animated: true, window: window)
             state = .inEdgeZone(window: window, zone: hit.zone, screen: screen)
             return
         }
@@ -234,9 +266,25 @@ final class SnapDetector {
         }
     }
 
+    /// The drag has just been confirmed as moving `window`. Restores its
+    /// pre-snap size if Slab snapped it (`Defaults.restoreSizeOnDragOut`)
+    /// and returns the window with its up-to-date frame, which becomes the
+    /// pre-snap frame if it's snapped again on drop.
+    private func beginWindowDrag(_ window: WindowInfo, downFrame: CGRect,
+                                 grab: CGPoint, cursor: CGPoint) -> WindowInfo {
+        var window = window
+        guard Defaults.restoreSizeOnDragOut,
+              let restored = windowManager.restorePreSnapSizeForDrag(
+                  window, downFrame: downFrame, grab: grab, cursor: cursor,
+                  cursorDrift: mouseDownLatencyAllowance)
+        else { return window }
+        window.frame = restored
+        return window
+    }
+
     private func draggedWindow(from state: DragState) -> WindowInfo? {
         switch state {
-        case .idle:
+        case .idle, .pending:
             return nil
         case .dragging(let window),
              .inEdgeZone(let window, _, _),
@@ -256,7 +304,8 @@ final class SnapDetector {
     }
 
     private func edgeHit(at pt: CGPoint, on screen: NSScreen) -> EdgeHit {
-        let t = max(Defaults.hotZoneThreshold, 20)
+        // Already clamped to Defaults.hotZoneRange (20–48 pt).
+        let t = Defaults.hotZoneThreshold
         let cornerT = t * 2
         let f = ScreenManager.toQuartz(screen.frame)
 
@@ -289,19 +338,7 @@ final class SnapDetector {
         return .none
     }
 
-    private func titleBarWindow(at quartzPt: CGPoint) -> WindowInfo? {
-        let titleH: CGFloat = 30
-        for win in windowManager.enumerateWindows() {
-            let f = win.frame
-            let titleBar = CGRect(x: f.minX, y: f.minY, width: f.width, height: titleH)
-            if titleBar.contains(quartzPt) { return win }
-        }
-        return nil
-    }
-
     private func quartzPoint() -> CGPoint {
-        let loc = NSEvent.mouseLocation
-        let h   = NSScreen.screens.first?.frame.height ?? 0
-        return CGPoint(x: loc.x, y: h - loc.y)
+        ScreenManager.toQuartz(NSEvent.mouseLocation)
     }
 }
