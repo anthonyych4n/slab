@@ -35,6 +35,21 @@ struct LayoutZone: Identifiable, Hashable, Codable {
         try c.encode(unitRect.width,  forKey: .unitW)
         try c.encode(unitRect.height, forKey: .unitH)
     }
+
+    // Spelled out because CGRect is only Hashable in the macOS 15+ SDK; this
+    // keeps the project building with older SDKs and Command Line Tools.
+    static func == (lhs: LayoutZone, rhs: LayoutZone) -> Bool {
+        lhs.id == rhs.id && lhs.label == rhs.label && lhs.unitRect == rhs.unitRect
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(id)
+        hasher.combine(label)
+        hasher.combine(unitRect.minX)
+        hasher.combine(unitRect.minY)
+        hasher.combine(unitRect.width)
+        hasher.combine(unitRect.height)
+    }
 }
 
 protocol LayoutTemplate: Identifiable {
