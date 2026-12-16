@@ -228,10 +228,12 @@ final class WindowManager {
               CFGetTypeID(sizeRef) == AXValueGetTypeID()
         else { return nil }
         var pos = CGPoint.zero, size = CGSize.zero
-        // The type-ID checks above make these casts safe.
+        // The type-ID checks above make these casts safe (CF types can't use as?).
+        // swiftlint:disable force_cast
         guard AXValueGetValue(posRef as! AXValue, .cgPoint, &pos),
               AXValueGetValue(sizeRef as! AXValue, .cgSize, &size)
         else { return nil }
+        // swiftlint:enable force_cast
         return CGRect(origin: pos, size: size)
     }
 
@@ -314,7 +316,8 @@ final class WindowManager {
             // Fallback: the app's frontmost on-screen window.
             return enumerateWindows().first { $0.pid == pid }
         }
-        let axWin = winRef as! AXUIElement  // type checked above
+        // swiftlint:disable:next force_cast
+        let axWin = winRef as! AXUIElement  // type ID checked above
         guard let frame = Self.frame(of: axWin) else {
             return enumerateWindows().first { $0.pid == pid }
         }

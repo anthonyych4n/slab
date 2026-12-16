@@ -111,7 +111,7 @@ enum Defaults {
         hotZoneThreshold   = CGFloat(config.hotZoneThreshold)
         snapOnDragEnabled  = config.snapOnDragEnabled
         customLayouts      = config.customLayouts
-        if let gap = config.windowGap            { windowGap = CGFloat(gap) }
+        if let gap = config.windowGap { windowGap = CGFloat(gap) }
         if let cycle = config.cycleSizesOnRepeat { cycleSizesOnRepeat = cycle }
         if let restore = config.restoreSizeOnDragOut { restoreSizeOnDragOut = restore }
     }
@@ -128,8 +128,11 @@ enum Defaults {
         set {
             if #available(macOS 13, *) {
                 do {
-                    if newValue { try SMAppService.mainApp.register() }
-                    else        { try SMAppService.mainApp.unregister() }
+                    if newValue {
+                        try SMAppService.mainApp.register()
+                    } else {
+                        try SMAppService.mainApp.unregister()
+                    }
                 } catch {
                     print("[Slab] Launch-at-login error: \(error)")
                 }

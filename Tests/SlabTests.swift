@@ -189,7 +189,7 @@ final class DisplayMappingTests: XCTestCase {
             CGRect(x: 0,     y: 0,    width: 1440, height: 900),   // 0: primary
             CGRect(x: -1920, y: 0,    width: 1920, height: 1080),  // 1: left
             CGRect(x: 1440,  y: -200, width: 1080, height: 1920),  // 2: right
-            CGRect(x: 0,     y: 900,  width: 1440, height: 900),   // 3: above primary
+            CGRect(x: 0,     y: 900,  width: 1440, height: 900)   // 3: above primary
         ]
         XCTAssertEqual(WindowGeometry.displayOrder(of: frames), [1, 3, 0, 2])
     }

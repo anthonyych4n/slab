@@ -27,14 +27,14 @@ struct LayoutDemoView: View {
         // Top + two below
         [CGRect(x: 0, y: 0, width: 1, height: 0.55),
          CGRect(x: 0, y: 0.55, width: 0.5, height: 0.45),
-         CGRect(x: 0.5, y: 0.55, width: 0.5, height: 0.45)],
+         CGRect(x: 0.5, y: 0.55, width: 0.5, height: 0.45)]
     ]
     private static let loop = [1, 2, 3]
 
     private static let windowTints: [Color] = [
         Color(red: 0.35, green: 0.55, blue: 1.00),
         Color(red: 1.00, green: 0.58, blue: 0.30),
-        Color(red: 0.30, green: 0.78, blue: 0.55),
+        Color(red: 0.30, green: 0.78, blue: 0.55)
     ]
 
     var body: some View {

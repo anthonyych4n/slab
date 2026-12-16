@@ -209,6 +209,48 @@ private struct SettingLabel: View {
     }
 }
 
+/// A labelled slider with its current value, captions for both ends and a
+/// small live preview on the right.
+private struct SliderSetting<Preview: View>: View {
+    let title: String
+    let detail: String
+    @Binding var value: Double
+    let range: ClosedRange<Double>
+    var step: Double = 2
+    let valueText: String
+    let minLabel: String
+    let maxLabel: String
+    @ViewBuilder var preview: () -> Preview
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                SettingLabel(title, detail: detail)
+                Spacer()
+                Text(valueText)
+                    .monospacedDigit()
+                    .foregroundStyle(.secondary)
+            }
+            HStack(spacing: 14) {
+                VStack(spacing: 2) {
+                    Slider(value: $value, in: range, step: step)
+                        .accessibilityLabel(title)
+                        .accessibilityValue(valueText)
+                    HStack {
+                        Text(minLabel)
+                        Spacer()
+                        Text(maxLabel)
+                    }
+                    .font(Theme.Typeface.caption)
+                    .foregroundStyle(.secondary)
+                }
+                preview()
+                    .frame(width: 64, height: 40)
+            }
+        }
+    }
+}
+
 // MARK: - General
 
 private struct GeneralPane: View {
@@ -227,88 +269,14 @@ private struct GeneralPane: View {
             Section {
                 AccessCard(trusted: trusted)
             }
-
-            Section("Snapping") {
-                Toggle(isOn: $snapOnDrag) {
-                    SettingLabel("Snap by dragging",
-                                 detail: "Drag a window by its title bar to a screen edge or corner.")
-                }
-
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .firstTextBaseline) {
-                        SettingLabel("Edge sensitivity",
-                                     detail: "How close to an edge the cursor has to get before a snap is offered.")
-                        Spacer()
-                        Text("\(Int(threshold)) pt")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 14) {
-                        VStack(spacing: 2) {
-                            Slider(value: $threshold, in: Defaults.hotZoneRange.asDoubles, step: 2)
-                                .accessibilityLabel("Edge sensitivity")
-                            HStack {
-                                Text("Precise")
-                                Spacer()
-                                Text("Forgiving")
-                            }
-                            .font(Theme.Typeface.caption)
-                            .foregroundStyle(.secondary)
-                        }
-                        HotZonePreview(threshold: threshold)
-                            .frame(width: 64, height: 40)
-                    }
-                }
-                .disabled(!snapOnDrag)
-                .opacity(snapOnDrag ? 1 : 0.5)
-
-                Toggle(isOn: $restoreOnDragOut) {
-                    SettingLabel("Restore size when dragged away",
-                                 detail: "A snapped window gets its earlier size back as soon as you drag it out.")
-                }
-                .disabled(!snapOnDrag)
-            }
-
-            Section("Windows") {
-                VStack(alignment: .leading, spacing: 10) {
-                    HStack(alignment: .firstTextBaseline) {
-                        SettingLabel("Window gaps",
-                                     detail: "Space between snapped windows and around the screen edges.")
-                        Spacer()
-                        Text(gap == 0 ? "None" : "\(Int(gap)) pt")
-                            .monospacedDigit()
-                            .foregroundStyle(.secondary)
-                    }
-                    HStack(spacing: 14) {
-                        VStack(spacing: 2) {
-                            Slider(value: $gap, in: Defaults.windowGapRange.asDoubles, step: 2)
-                                .accessibilityLabel("Window gaps")
-                            HStack {
-                                Text("Edge to edge")
-                                Spacer()
-                                Text("Roomy")
-                            }
-                            .font(Theme.Typeface.caption)
-                            .foregroundStyle(.secondary)
-                        }
-                        GapPreview(gap: gap)
-                            .frame(width: 64, height: 40)
-                    }
-                }
-
-                Toggle(isOn: $cycleSizes) {
-                    SettingLabel("Cycle sizes on repeat",
-                                 detail: "Press a half-screen shortcut again to switch between ½, ⅓ and ⅔.")
-                }
-            }
-
+            snappingSection
+            windowsSection
             Section("System") {
                 Toggle(isOn: $launchAtLogin) {
                     SettingLabel("Open at login", detail: "Start Slab automatically when you log in.")
                 }
                 .onChange(of: launchAtLogin) { Defaults.launchAtLogin = $0 }
             }
-
             Section("Backup") {
                 HStack {
                     SettingLabel("Settings file", detail: "Your layouts and snapping preferences, as JSON.")
@@ -330,6 +298,52 @@ private struct GeneralPane: View {
             Button("OK", role: .cancel) {}
         } message: {
             Text(backupError ?? "")
+        }
+    }
+
+    private var snappingSection: some View {
+        Section("Snapping") {
+            Toggle(isOn: $snapOnDrag) {
+                SettingLabel("Snap by dragging",
+                             detail: "Drag a window by its title bar to a screen edge or corner.")
+            }
+
+            SliderSetting(title: "Edge sensitivity",
+                          detail: "How close to an edge the cursor has to get before a snap is offered.",
+                          value: $threshold,
+                          range: Defaults.hotZoneRange.asDoubles,
+                          valueText: "\(Int(threshold)) pt",
+                          minLabel: "Precise",
+                          maxLabel: "Forgiving") {
+                HotZonePreview(threshold: threshold)
+            }
+            .disabled(!snapOnDrag)
+            .opacity(snapOnDrag ? 1 : 0.5)
+
+            Toggle(isOn: $restoreOnDragOut) {
+                SettingLabel("Restore size when dragged away",
+                             detail: "A snapped window gets its earlier size back as soon as you drag it out.")
+            }
+            .disabled(!snapOnDrag)
+        }
+    }
+
+    private var windowsSection: some View {
+        Section("Windows") {
+            SliderSetting(title: "Window gaps",
+                          detail: "Space between snapped windows and around the screen edges.",
+                          value: $gap,
+                          range: Defaults.windowGapRange.asDoubles,
+                          valueText: gap == 0 ? "None" : "\(Int(gap)) pt",
+                          minLabel: "Edge to edge",
+                          maxLabel: "Roomy") {
+                GapPreview(gap: gap)
+            }
+
+            Toggle(isOn: $cycleSizes) {
+                SettingLabel("Cycle sizes on repeat",
+                             detail: "Press a half-screen shortcut again to switch between ½, ⅓ and ⅔.")
+            }
         }
     }
 

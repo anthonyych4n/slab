@@ -52,7 +52,7 @@ struct CustomLayoutEditor: View {
             // happily than from an empty screen.
             zones = [
                 EditableZone(label: "Left",  unitRect: CGRect(x: 0,   y: 0, width: 0.5, height: 1)),
-                EditableZone(label: "Right", unitRect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1)),
+                EditableZone(label: "Right", unitRect: CGRect(x: 0.5, y: 0, width: 0.5, height: 1))
             ]
         case .edit(let layout):
             layoutID = layout.id

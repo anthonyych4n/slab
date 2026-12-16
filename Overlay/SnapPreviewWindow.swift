@@ -138,7 +138,7 @@ private final class PreviewContentView: NSView {
             blur.leadingAnchor.constraint(equalTo: leadingAnchor),
             blur.trailingAnchor.constraint(equalTo: trailingAnchor),
             blur.topAnchor.constraint(equalTo: topAnchor),
-            blur.bottomAnchor.constraint(equalTo: bottomAnchor),
+            blur.bottomAnchor.constraint(equalTo: bottomAnchor)
         ])
 
         for l in [tintLayer, innerEdgeLayer, borderLayer] {
@@ -157,7 +157,7 @@ private final class PreviewContentView: NSView {
             badge.centerXAnchor.constraint(equalTo: centerXAnchor),
             badge.centerYAnchor.constraint(equalTo: centerYAnchor),
             badge.widthAnchor.constraint(equalToConstant: 220),
-            badge.heightAnchor.constraint(equalToConstant: 110),
+            badge.heightAnchor.constraint(equalToConstant: 110)
         ])
     }
 
