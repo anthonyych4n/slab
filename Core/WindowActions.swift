@@ -20,6 +20,12 @@ extension WindowManager {
         case .snapBotLeft:  snapFrontmost(to: .bottomLeft)
         case .snapBotRight: snapFrontmost(to: .bottomRight)
         case .snapFull:     snapFrontmost(to: .full)
+        case .firstThird, .centerThird, .lastThird, .firstTwoThirds, .lastTwoThirds:
+            snapFrontmostThird(action)
+        case .centerWindow:    centerFrontmost()
+        case .almostMaximize:  almostMaximizeFrontmost()
+        case .nextDisplay:     moveFrontmostToDisplay(offset: 1)
+        case .previousDisplay: moveFrontmostToDisplay(offset: -1)
         case .unsnap:       unsnapFrontmost()
         case .restoreGroup: groupStore.restoreLast(using: self)
         case .openPicker:   return false
@@ -54,6 +60,70 @@ extension WindowManager {
             return
         }
         cycleTracker.didSnap(edge: edge, windowID: win.id, pid: win.pid, frame: landed, step: step)
+    }
+
+    // MARK: - Thirds, center, almost maximize
+
+    /// Thirds are columns on a landscape display, rows on a portrait one.
+    private func snapFrontmostThird(_ action: HotkeyAction) {
+        guard let win = frontmostWindow() else { return }
+        let screen = ScreenManager.bestScreen(for: win.frame)
+        guard let unit = action.thirdsUnitRect(portrait: ScreenManager.isPortrait(screen)) else { return }
+        snap(win, to: ScreenManager.frame(forUnitRect: unit, on: screen))
+    }
+
+    /// Keep the window's size and centre it on its display's visible frame
+    /// (shrinking it to fit inside the gap margin if it's too big).
+    private func centerFrontmost() {
+        guard let win = frontmostWindow() else { return }
+        let screen = ScreenManager.bestScreen(for: win.frame)
+        let gap = Defaults.windowGap
+        let bounds = screen.visibleFrame.insetBy(dx: gap, dy: gap)
+        let target = WindowGeometry.centered(size: win.frame.size, in: bounds)
+        snap(win, to: ScreenManager.toQuartz(target))
+    }
+
+    /// About 90% of the visible frame, centred. Not a tile, so no gap.
+    private func almostMaximizeFrontmost() {
+        guard let win = frontmostWindow() else { return }
+        let screen = ScreenManager.bestScreen(for: win.frame)
+        snap(win, to: ScreenManager.frame(forUnitRect: HotkeyAction.almostMaximizeUnitRect, on: screen, gap: 0))
+    }
+
+    // MARK: - Displays
+
+    /// Move the frontmost window to the next (offset 1) or previous (-1)
+    /// display, left to right. A window still in the region Slab snapped it
+    /// to lands in the same region there; any other window keeps its
+    /// relative position and size, scaled to the other display.
+    private func moveFrontmostToDisplay(offset: Int) {
+        guard let win = frontmostWindow() else { return }
+        let screens = ScreenManager.orderedScreens()
+        guard screens.count > 1 else { return }
+        let current = ScreenManager.bestScreen(for: win.frame)
+        guard let index = screens.firstIndex(of: current),
+              let targetIndex = WindowGeometry.display(after: index, offset: offset,
+                                                       in: Array(screens.indices))
+        else { return }
+        let target = screens[targetIndex]
+        let from = current.visibleFrame, to = target.visibleFrame
+
+        if win.id != 0,
+           history.isSnapped(windowID: win.id, currentFrame: win.frame),
+           let unit = history.snapRecord(for: win.id)?.unitRect {
+            // Keep Unsnap meaningful: its pre-snap frame moves along with the
+            // window instead of pulling it back to the old display.
+            let original = history.original(for: win.id)
+            snap(win, to: ScreenManager.frame(forUnitRect: unit, on: target))
+            if let original {
+                let moved = WindowGeometry.proportionalFrame(
+                    ScreenManager.toAppKit(original), from: from, to: to)
+                history.setOriginal(ScreenManager.toQuartz(moved), for: win.id)
+            }
+        } else {
+            let mapped = WindowGeometry.proportionalFrame(ScreenManager.toAppKit(win.frame), from: from, to: to)
+            move(win, to: ScreenManager.toQuartz(mapped))
+        }
     }
 }
 
