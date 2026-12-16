@@ -23,7 +23,7 @@ export function Shortcuts() {
   return (
     <section id="shortcuts" aria-labelledby="shortcuts-title" className="mx-auto max-w-6xl px-5 py-24 sm:py-32">
       <SectionHeading id="shortcuts-title" eyebrow="Shortcuts" title="Keep your hands on the keyboard.">
-        Defaults below. Every one can be rebound in Preferences › Hotkeys.
+        Defaults below. Every one can be rebound in Settings › Shortcuts.
       </SectionHeading>
       <Reveal className="mx-auto max-w-3xl">
         <div className="overflow-hidden rounded-[20px] bg-raised shadow-card">

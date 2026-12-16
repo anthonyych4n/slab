@@ -65,7 +65,7 @@ const FEATURES: { title: string; body: string; visual: ReactNode }[] = [
   },
   {
     title: "Rebindable shortcuts",
-    body: "Every shortcut can be changed in Preferences, and Reset to Defaults puts them back.",
+    body: "Every shortcut can be changed in Settings, and Reset to Defaults puts them back.",
     visual: (
       <span className="inline-flex h-8 items-center gap-2 rounded-[8px] bg-raised px-2.5 text-[12px] font-medium text-muted shadow-card">
         <span className="size-1.5 rounded-full bg-accent" aria-hidden />

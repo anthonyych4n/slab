@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { DOWNLOAD_URL, GITHUB_URL } from "@/lib/site";
 import { SlabMark } from "./SlabMark";
 
@@ -13,13 +14,19 @@ export function Footer() {
         <nav aria-label="Footer">
           <ul className="flex flex-wrap gap-x-5 gap-y-2">
             <li>
-              <a href="#features" className="hover:text-fg">Features</a>
+              <Link href="/#features" className="hover:text-fg">Features</Link>
             </li>
             <li>
-              <a href="#layouts" className="hover:text-fg">Layouts</a>
+              <Link href="/#layouts" className="hover:text-fg">Layouts</Link>
             </li>
             <li>
-              <a href="#faq" className="hover:text-fg">FAQ</a>
+              <Link href="/#faq" className="hover:text-fg">FAQ</Link>
+            </li>
+            <li>
+              <Link href="/support" className="hover:text-fg">Support</Link>
+            </li>
+            <li>
+              <Link href="/privacy" className="hover:text-fg">Privacy</Link>
             </li>
             <li>
               <a href={DOWNLOAD_URL} className="hover:text-fg">Releases</a>

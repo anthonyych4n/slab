@@ -1,4 +1,5 @@
-import { GITHUB_URL } from "@/lib/site";
+import Link from "next/link";
+import { DOWNLOAD_URL, GITHUB_URL } from "@/lib/site";
 import { ChevronIcon } from "./icons";
 import { Reveal } from "./Reveal";
 import { SectionHeading } from "./SectionHeading";
@@ -26,11 +27,39 @@ const QUESTIONS: { q: string; a: React.ReactNode }[] = [
     q: "Is it free?",
     a: (
       <>
-        Yes, Slab is free to download, and the full source is on{" "}
+        Slab is free to download from{" "}
+        <a href={DOWNLOAD_URL} className="font-medium text-accent-text hover:underline">
+          GitHub Releases
+        </a>
+        . The source code is also on{" "}
         <a href={GITHUB_URL} className="font-medium text-accent-text hover:underline">
           GitHub
         </a>
         .
+      </>
+    ),
+  },
+  {
+    q: "Does Slab collect any data?",
+    a: (
+      <>
+        No. Slab has no account, analytics or tracking, and it makes no network requests of its own. Read the{" "}
+        <Link href="/privacy" className="font-medium text-accent-text hover:underline">
+          privacy policy
+        </Link>
+        .
+      </>
+    ),
+  },
+  {
+    q: "Something isn\u2019t working. Where do I get help?",
+    a: (
+      <>
+        See{" "}
+        <Link href="/support" className="font-medium text-accent-text hover:underline">
+          Support
+        </Link>{" "}
+        for troubleshooting steps, or open an issue on GitHub.
       </>
     ),
   },

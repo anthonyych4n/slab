@@ -1,4 +1,4 @@
-import { DOWNLOAD_URL, GITHUB_URL, MIN_MACOS } from "@/lib/site";
+import { APP_STORE_URL, DOWNLOAD_URL, GITHUB_URL, MIN_MACOS } from "@/lib/site";
 import { ButtonLink } from "./Button";
 import { CopyButton } from "./CopyButton";
 import { CheckIcon, DownloadIcon } from "./icons";
@@ -32,10 +32,17 @@ export function Download() {
               Free to download. Install it, grant Accessibility access once, and start dragging.
             </p>
             <div className="mt-8 flex flex-col gap-2">
-              <ButtonLink href={DOWNLOAD_URL} className="self-start pr-5.5 pl-4.5">
-                <DownloadIcon className="size-5" />
-                Download for macOS
-              </ButtonLink>
+              <div className="flex flex-wrap gap-3">
+                <ButtonLink href={DOWNLOAD_URL} className="pr-5.5 pl-4.5">
+                  <DownloadIcon className="size-5" />
+                  Download for macOS
+                </ButtonLink>
+                {APP_STORE_URL && (
+                  <ButtonLink href={APP_STORE_URL} variant="secondary" className="px-5">
+                    Mac App Store
+                  </ButtonLink>
+                )}
+              </div>
               <span className="text-[13px] text-subtle">{MIN_MACOS} · from GitHub Releases</span>
             </div>
             <ul className="mt-auto grid gap-2.5 pt-10 text-[15px]">
