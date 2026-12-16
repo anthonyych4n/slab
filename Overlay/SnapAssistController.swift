@@ -196,7 +196,7 @@ final class SnapAssistPickerWindow: NSPanel {
 
 /// "Fill this zone": a glyph of the layout with the target zone lit, then a
 /// grid of the other open windows as large, easy-to-hit tiles.
-private struct SnapAssistPickerView: View {
+struct SnapAssistPickerView: View {
     let layout: AnyLayoutTemplate
     let zone: LayoutZone
     let candidates: [WindowInfo]

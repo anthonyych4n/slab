@@ -152,7 +152,7 @@ private struct AutomationArguments {
         if let string = raw as? String {
             if string == "next" { return .next }
             if string == "previous" { return .previous }
-            if let id = UInt32(string), id > 0 { return .id(id) }
+            if string.allSatisfy({ $0.isASCII && $0.isNumber }), let id = UInt32(string), id > 0 { return .id(id) }
         }
         throw AutomationError("'display' must be a positive display ID, 'next', or 'previous'.")
     }

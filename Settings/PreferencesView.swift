@@ -257,7 +257,7 @@ private struct SliderSetting<Preview: View>: View {
 
 // MARK: - General
 
-private struct GeneralPane: View {
+struct GeneralPane: View {
     @AppStorage("snapOnDragEnabled") private var snapOnDrag = true
     @AppStorage("hotZoneThreshold") private var threshold: Double = 20
     @AppStorage("restoreSizeOnDragOut") private var restoreOnDragOut = true
@@ -477,7 +477,7 @@ private extension ClosedRange where Bound == CGFloat {
 
 // MARK: - Shortcuts
 
-private struct ShortcutsPane: View {
+struct ShortcutsPane: View {
     /// Bumped after "Restore Defaults" so every recorder rebuilds with the
     /// restored values.
     @State private var resetToken = UUID()
@@ -547,7 +547,7 @@ enum LayoutEditorRequest: Identifiable {
     }
 }
 
-private struct LayoutsPane: View {
+struct LayoutsPane: View {
     @State private var customLayouts: [CustomLayout] = Defaults.customLayouts
     @State private var editorRequest: LayoutEditorRequest?
 
@@ -711,7 +711,7 @@ private struct NewLayoutCard: View {
 
 // MARK: - About
 
-private struct AboutPane: View {
+struct AboutPane: View {
     private let featured: [HotkeyAction] = [.snapLeft, .snapRight, .snapFull, .openPicker, .unsnap, .restoreGroup]
 
     var body: some View {

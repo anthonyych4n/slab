@@ -34,7 +34,7 @@ final class OnboardingController {
     }
 }
 
-private struct OnboardingView: View {
+struct OnboardingView: View {
     let onFinish: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion

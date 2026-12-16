@@ -194,12 +194,12 @@ private final class PreviewContentView: NSView {
     }
 }
 
-private final class PreviewBadgeModel: ObservableObject {
+final class PreviewBadgeModel: ObservableObject {
     @Published var icon: NSImage?
     @Published var name: String?
 }
 
-private struct PreviewBadge: View {
+struct PreviewBadge: View {
     @ObservedObject var model: PreviewBadgeModel
 
     var body: some View {
