@@ -77,7 +77,7 @@ jobs:
             echo "::error::The App Store build references the private _AXUIElementGetWindow."
             exit 1
           fi
-          codesign -d --entitlements - "$app" > "$RUNNER_TEMP/entitlements.plist"
+          codesign -d --xml --entitlements - "$app" > "$RUNNER_TEMP/entitlements.plist"
           sandbox="$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.app-sandbox' "$RUNNER_TEMP/entitlements.plist")"
           if [[ "$sandbox" != true ]]; then
             echo "::error::The App Store build isn't sandboxed."
