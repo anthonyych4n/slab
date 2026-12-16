@@ -17,11 +17,15 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         menuBarController.delegate = self
         menuBarController.setup()
 
-        PermissionsChecker.requestIfNeeded { [weak self] in
+        // On first launch the welcome window explains why Slab needs
+        // Accessibility access and asks for it, so skip the bare system
+        // prompt here; Slab still starts as soon as access is granted.
+        let firstLaunch = Defaults.isFirstLaunch
+        PermissionsChecker.requestIfNeeded(prompt: !firstLaunch) { [weak self] in
             self?.initializeManagers()
         }
 
-        if Defaults.isFirstLaunch {
+        if firstLaunch {
             OnboardingController.show()
             Defaults.isFirstLaunch = false
         }
@@ -86,5 +90,12 @@ extension AppDelegate: MenuBarControllerDelegate {
     }
     func menuBarHasRestorableGroup() -> Bool {
         windowManager?.groupStore.hasRestorableGroup ?? false
+    }
+    func menuBarDidRequestSnap(layout: AnyLayoutTemplate, zone: LayoutZone, in app: NSRunningApplication?) {
+        guard let wm = windowManager else { return }
+        wm.snapFocusedWindow(of: app, layout: layout, zone: zone)
+        // The popover made Slab frontmost; give focus back to the window
+        // that just moved.
+        app?.activate(options: [])
     }
 }
