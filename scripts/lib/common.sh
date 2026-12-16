@@ -1,20 +1,31 @@
 # Shared by scripts/run-local.sh and scripts/test.sh. Source it from the repo root.
 # shellcheck shell=bash
 
-# Swift source folders of the Slab app target, read from project.yml so new
-# folders are picked up automatically (Resources is handled separately).
-slab_source_dirs() {
-  awk '
-    /^targets:/            { in_targets = 1; next }
-    in_targets && /^  Slab:$/ { in_slab = 1; next }
-    in_slab && /^  [^ ]/   { exit }
-    in_slab && /^    sources:/ { in_sources = 1; next }
-    in_sources && /^    [^ ]/  { in_sources = 0 }
+# Swift source folders of a target in project.yml (default: Slab), so new
+# folders are picked up automatically. Resources is handled separately.
+target_source_dirs() {
+  awk -v target="${1:-Slab}" '
+    /^targets:/ { in_targets = 1; next }
+    in_targets && $0 == "  " target ":" { in_target = 1; next }
+    in_target && /^  [^ ]/ { exit }
+    in_target && /^    sources:/ { in_sources = 1; next }
+    in_sources && /^    [^ ]/ { in_sources = 0 }
     in_sources && /- path:/ {
       sub(/.*- path:[[:space:]]*/, ""); gsub(/["[:space:]]/, "")
       if ($0 != "Resources") print
     }
   ' project.yml
+}
+
+# Symlink each source folder of a target into a SwiftPM target folder.
+# Usage: link_target_sources <target> <dest> [skip-file...]
+link_target_sources() {
+  local target="$1" dest="$2" dir
+  shift 2
+  while read -r dir; do
+    mkdir -p "$(dirname "$dest/$dir")"
+    ln -s "$PWD/$dir" "$dest/$dir"
+  done < <(target_source_dirs "$target")
 }
 
 # KeyboardShortcuts 2.0.1 is the newest release whose manifest builds with

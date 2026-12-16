@@ -42,12 +42,12 @@ BUILD_NUMBER="$(version_of CURRENT_PROJECT_VERSION)"
 prepare_keyboard_shortcuts
 
 # 2. A throwaway package that compiles the app's sources as one executable.
+#    The app, plus the slab-mcp helper that AI assistants launch.
 PKG="$WORK/package"
 rm -rf "$PKG/Sources"
-mkdir -p "$PKG/Sources/Slab"
-while read -r dir; do
-  ln -s "$ROOT/$dir" "$PKG/Sources/Slab/$dir"
-done < <(slab_source_dirs)
+mkdir -p "$PKG/Sources/Slab" "$PKG/Sources/slab-mcp"
+link_target_sources Slab "$PKG/Sources/Slab"
+link_target_sources slab-mcp "$PKG/Sources/slab-mcp"
 cat > "$PKG/Package.swift" <<SWIFT
 // swift-tools-version:5.9
 import PackageDescription
@@ -58,6 +58,7 @@ let package = Package(
     dependencies: [.package(path: "$KS")],
     targets: [
         .executableTarget(name: "Slab", dependencies: ["KeyboardShortcuts"], path: "Sources/Slab"),
+        .executableTarget(name: "slab-mcp", path: "Sources/slab-mcp"),
     ]
 )
 SWIFT
@@ -69,7 +70,8 @@ if ! swift build --package-path "$PKG" -c "$CONFIG" >"$LOG" 2>&1; then
   echo "Build failed. Full log: $LOG" >&2
   exit 1
 fi
-BIN="$(swift build --package-path "$PKG" -c "$CONFIG" --show-bin-path 2>/dev/null)/Slab"
+BIN_DIR="$(swift build --package-path "$PKG" -c "$CONFIG" --show-bin-path 2>/dev/null)"
+BIN="$BIN_DIR/Slab"
 
 # 3. Assemble Slab.app.
 rm -rf "$APP"
@@ -92,6 +94,11 @@ cp Resources/Assets.xcassets/AppIcon.appiconset/icon_*.png "$ICONSET/"
 iconutil -c icns -o "$APP/Contents/Resources/AppIcon.icns" "$ICONSET"
 cp Resources/PrivacyInfo.xcprivacy "$APP/Contents/Resources/"
 cp -R "$KS/Sources/KeyboardShortcuts/Localization/"*.lproj "$APP/Contents/Resources/"
+
+# The AI-assistant helper (see docs/MCP.md), signed before the app seals it.
+mkdir -p "$APP/Contents/Helpers"
+install -m 755 "$BIN_DIR/slab-mcp" "$APP/Contents/Helpers/slab-mcp"
+codesign --force --sign - "$APP/Contents/Helpers/slab-mcp" >/dev/null 2>&1
 
 codesign --force --sign - "$APP" >/dev/null 2>&1
 codesign --verify --strict "$APP"

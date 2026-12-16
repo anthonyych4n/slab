@@ -46,10 +46,16 @@ class AppDelegate: NSObject, NSApplicationDelegate {
         snapDetector?.stop()
         hotkeyManager?.teardown()
         snapAssist?.dismiss()
+        #if !APP_STORE
+        AutomationController.shared.stop()
+        #endif
     }
 
-    private func initializeManagers() {
+    @MainActor private func initializeManagers() {
         windowManager = WindowManager()
+        #if !APP_STORE
+        AutomationController.shared.configure(windowManager: windowManager)
+        #endif
         snapAssist = SnapAssistController(windowManager: windowManager)
         layoutPickerWindow = LayoutPickerWindow(windowManager: windowManager)
 

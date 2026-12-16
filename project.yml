@@ -19,7 +19,7 @@ settings:
   base:
     MARKETING_VERSION: "1.0.0"
     CURRENT_PROJECT_VERSION: "1"
-    SWIFT_VERSION: "5.9"
+    SWIFT_VERSION: "5.0"   # Swift 5 language mode (Xcode accepts 4.0, 4.2, 5.0, 6.0)
     MACOSX_DEPLOYMENT_TARGET: "13.0"
     DEAD_CODE_STRIPPING: true
 
@@ -41,6 +41,8 @@ targets:
       - path: Layouts
       - path: Settings
       - path: Design
+      - path: Automation
+      - path: Shared/Automation
       - path: Resources
     info:
       path: Info.plist
@@ -76,6 +78,41 @@ targets:
           SWIFT_ACTIVE_COMPILATION_CONDITIONS: "$(inherited) APP_STORE"
     dependencies:
       - package: KeyboardShortcuts
+      - target: slab-mcp
+        link: false
+        embed: false
+    postBuildScripts:
+      - name: Embed MCP helper for direct downloads
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(BUILT_PRODUCTS_DIR)/slab-mcp
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/slab-mcp
+        script: |
+          set -eu
+          destination="$SCRIPT_OUTPUT_FILE_0"
+          if [ "$CONFIGURATION" = AppStore ]; then
+            rm -f "$destination"
+            exit 0
+          fi
+          mkdir -p "$(dirname "$destination")"
+          install -m 755 "$SCRIPT_INPUT_FILE_0" "$destination"
+          if [ "${CODE_SIGNING_ALLOWED:-NO}" = YES ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+            # Notarization needs a secure timestamp on every executable.
+            timestamp=--timestamp
+            [ "$EXPANDED_CODE_SIGN_IDENTITY" = "-" ] && timestamp=--timestamp=none
+            /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --options runtime "$timestamp" "$destination"
+          fi
+
+  slab-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: MCP
+      - path: Shared/Automation
+    settings:
+      ENABLE_HARDENED_RUNTIME: true
+      SKIP_INSTALL: true
 
   SlabTests:
     type: bundle.unit-test

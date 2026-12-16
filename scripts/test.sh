@@ -32,9 +32,10 @@ while read -r dir; do
       ln -s "$f" "$SRC/App_$(basename "$f")"
     done
   else
+    mkdir -p "$(dirname "$SRC/$dir")"
     ln -s "$ROOT/$dir" "$SRC/$dir"
   fi
-done < <(slab_source_dirs)
+done < <(target_source_dirs Slab)
 
 # Test files, compiled into the same module as the app.
 mkdir -p "$SRC/Tests"

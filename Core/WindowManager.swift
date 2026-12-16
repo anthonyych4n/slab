@@ -295,6 +295,32 @@ final class WindowManager {
             .min { $0.d < $1.d }?.ax ?? windows.first
     }
 
+    #if !APP_STORE
+    /// Use Accessibility titles when macOS omits them from the window server list.
+    /// Match only exact window IDs so a private title can't be attached to a different window.
+    func accessibilityTitles(for pid: pid_t) -> [CGWindowID: String] {
+        let app = Self.axApplication(pid)
+        var value: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(app, kAXWindowsAttribute as CFString, &value) == .success,
+              let windows = value as? [AXUIElement] else { return [:] }
+        var titles: [CGWindowID: String] = [:]
+        for window in windows {
+            if let id = AXWindowID.of(window), id != 0 { titles[id] = Self.title(of: window) }
+        }
+        return titles
+    }
+
+    func focus(_ window: WindowInfo) -> Bool {
+        guard let app = NSRunningApplication(processIdentifier: window.pid),
+              let axWindow = resolveAXWindow(for: window) else { return false }
+        let axApp = Self.axApplication(window.pid)
+        app.activate(options: [.activateIgnoringOtherApps])
+        AXUIElementSetAttributeValue(axWindow, kAXMainAttribute as CFString, kCFBooleanTrue)
+        AXUIElementSetAttributeValue(axApp, kAXFocusedWindowAttribute as CFString, axWindow)
+        return AXUIElementPerformAction(axWindow, kAXRaiseAction as CFString) == .success
+    }
+    #endif
+
     func frontmostWindow() -> WindowInfo? {
         focusedWindow(of: NSWorkspace.shared.frontmostApplication)
     }

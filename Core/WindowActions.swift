@@ -77,10 +77,13 @@ extension WindowManager {
     private func centerFrontmost() {
         guard let win = frontmostWindow() else { return }
         let screen = ScreenManager.bestScreen(for: win.frame)
+        snap(win, to: Self.centeredSnapFrame(size: win.frame.size, on: screen))
+    }
+
+    static func centeredSnapFrame(size: CGSize, on screen: NSScreen) -> CGRect {
         let gap = Defaults.windowGap
         let bounds = screen.visibleFrame.insetBy(dx: gap, dy: gap)
-        let target = WindowGeometry.centered(size: win.frame.size, in: bounds)
-        snap(win, to: ScreenManager.toQuartz(target))
+        return ScreenManager.toQuartz(WindowGeometry.centered(size: size, in: bounds))
     }
 
     /// About 90% of the visible frame, centred. Not a tile, so no gap.
