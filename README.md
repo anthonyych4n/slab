@@ -17,7 +17,15 @@ Look for the welcome window and a split rectangle in the menu bar. Click **Grant
 - Reopen the same build with `open build/Slab.app` to preserve its local signature. To see onboarding again, choose **Settings → About → Welcome Guide**.
 - If macOS shows an old Slab entry but the current app still asks for access, reveal the current build with `open -R build/Slab.app`. Remove the stale entry and drag the revealed app into Accessibility. Rebuilding with an ad hoc signature can require a new grant.
 - `./scripts/run-local.sh --no-open` builds without launching. `--install` replaces the local copy in Applications and starts it. Local builds are for use on your own Mac.
-- Optional [Slab MCP](docs/MCP.md) gives local assistants eight tools. **Settings → AI Assistants** is off by default. When enabled, programs running under your account can read window titles, move windows, and open apps and links.
+## Debug a UI bug with Slab MCP
+
+Ask your coding assistant to run a failing Playwright test in a visible browser. Your assistant runs the test and steps through the page. Slab can line up the browser, editor and terminal so you can watch the failure alongside the code and logs.
+
+> Replay the failing checkout test in a visible browser. Pause before clicking Place order and use Slab to put the browser next to my editor and test output.
+
+Slab MCP also lets your assistant find and focus windows, apply layouts, launch apps and open links. To connect Codex CLI, Claude Code, Claude Desktop or Cursor, use the direct build of Slab, grant Accessibility permission, then open **Settings → AI Assistants** and copy the setup snippet for your client. Access is off by default. Enabling it allows programs running under your macOS account to read visible window titles and control window placement.
+
+[MCP setup and tool reference](docs/MCP.md) · [Animated debugging demo (password required)](https://slab-mac-preview.vercel.app/#mcp)
 
 ## Why
 
