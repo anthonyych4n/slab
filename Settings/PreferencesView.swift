@@ -5,7 +5,7 @@ import ApplicationServices
 // MARK: - Panes
 
 enum SettingsPane: String, CaseIterable, Identifiable {
-    case general, shortcuts, layouts, about
+    case general, shortcuts, layouts, assistants, about
 
     var id: String { rawValue }
 
@@ -14,6 +14,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general:   return "General"
         case .shortcuts: return "Shortcuts"
         case .layouts:   return "Layouts"
+        case .assistants: return "AI Assistants"
         case .about:     return "About"
         }
     }
@@ -23,6 +24,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general:   return "gearshape.fill"
         case .shortcuts: return "command"
         case .layouts:   return "rectangle.split.3x1.fill"
+        case .assistants: return "sparkles"
         case .about:     return "info"
         }
     }
@@ -33,6 +35,7 @@ enum SettingsPane: String, CaseIterable, Identifiable {
         case .general:   return Color(nsColor: .systemGray)
         case .shortcuts: return Color(nsColor: .systemBlue)
         case .layouts:   return Color(nsColor: .systemIndigo)
+        case .assistants: return Color(nsColor: .systemTeal)
         case .about:     return Color(nsColor: .systemOrange)
         }
     }
@@ -57,6 +60,7 @@ struct PreferencesView: View {
                 case .general:   GeneralPane().transition(.opacity)
                 case .shortcuts: ShortcutsPane().transition(.opacity)
                 case .layouts:   LayoutsPane().transition(.opacity)
+                case .assistants: AssistantsPane().transition(.opacity)
                 case .about:     AboutPane().transition(.opacity)
                 }
             }
@@ -170,7 +174,7 @@ private struct PaneHeader: View {
 }
 
 /// A pane built from a grouped Form under a fixed header.
-private struct FormPage<Content: View>: View {
+struct FormPage<Content: View>: View {
     let title: String
     let subtitle: String
     @ViewBuilder var content: Content
@@ -189,7 +193,7 @@ private struct FormPage<Content: View>: View {
 }
 
 /// A setting's name with a line of explanation under it.
-private struct SettingLabel: View {
+struct SettingLabel: View {
     let title: String
     let detail: String
 

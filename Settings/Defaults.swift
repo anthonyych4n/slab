@@ -30,6 +30,13 @@ enum Defaults {
         set { UserDefaults.standard.set(Double(clamp(newValue, to: hotZoneRange)), forKey: "hotZoneThreshold") }
     }
 
+    static let automationEnabledKey = "automationEnabled"
+
+    static var automationEnabled: Bool {
+        get { UserDefaults.standard.bool(forKey: automationEnabledKey) }
+        set { UserDefaults.standard.set(newValue, forKey: automationEnabledKey) }
+    }
+
     // MARK: - Window management
 
     /// Pressing the same half-snap shortcut again on the same window cycles

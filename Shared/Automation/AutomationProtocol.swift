@@ -26,7 +26,10 @@ enum AutomationJSON {
     }
 
     static func text(_ value: Any) throws -> String {
-        String(decoding: try encode(value), as: UTF8.self)
+        guard let text = String(data: try encode(value), encoding: .utf8) else {
+            throw AutomationError("Could not encode the automation result as UTF-8.")
+        }
+        return text
     }
 
     static func integer(_ value: Any?) -> Int? {
@@ -37,7 +40,8 @@ enum AutomationJSON {
     static func isRequestID(_ value: Any) -> Bool {
         if value is String { return true }
         guard let number = value as? NSNumber else { return false }
-        return CFGetTypeID(number) != CFBooleanGetTypeID()
+        let value = number.doubleValue
+        return CFGetTypeID(number) != CFBooleanGetTypeID() && value.isFinite && value.rounded(.towardZero) == value
     }
 }
 

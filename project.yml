@@ -25,6 +25,8 @@ targets:
       - path: Layouts
       - path: Settings
       - path: Design
+      - path: Automation
+      - path: Shared/Automation
     resources:
       - path: Resources
     info:
@@ -53,6 +55,40 @@ targets:
       ENABLE_PREVIEWS: "NO"
     dependencies:
       - package: KeyboardShortcuts
+      - target: slab-mcp
+        link: false
+        embed: false
+    postBuildScripts:
+      - name: Embed MCP helper for direct downloads
+        basedOnDependencyAnalysis: false
+        inputFiles:
+          - $(BUILT_PRODUCTS_DIR)/slab-mcp
+        outputFiles:
+          - $(TARGET_BUILD_DIR)/$(CONTENTS_FOLDER_PATH)/Helpers/slab-mcp
+        script: |
+          set -eu
+          destination="$SCRIPT_OUTPUT_FILE_0"
+          if [ "$CONFIGURATION" = AppStore ]; then
+            rm -f "$destination"
+            exit 0
+          fi
+          mkdir -p "$(dirname "$destination")"
+          install -m 755 "$SCRIPT_INPUT_FILE_0" "$destination"
+          if [ "${CODE_SIGNING_ALLOWED:-NO}" = YES ] && [ -n "${EXPANDED_CODE_SIGN_IDENTITY:-}" ]; then
+            /usr/bin/codesign --force --sign "$EXPANDED_CODE_SIGN_IDENTITY" --options runtime "$destination"
+          fi
+
+  slab-mcp:
+    type: tool
+    platform: macOS
+    sources:
+      - path: MCP
+      - path: Shared/Automation
+    settings:
+      SWIFT_VERSION: "5.0"
+      MACOSX_DEPLOYMENT_TARGET: "13.0"
+      ENABLE_HARDENED_RUNTIME: true
+      SKIP_INSTALL: true
 
   SlabTests:
     type: bundle.unit-test

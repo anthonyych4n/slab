@@ -7,6 +7,9 @@ included:
   - Overlay
   - Settings
   - Tests
+  - Automation
+  - Shared/Automation
+  - MCP
 excluded:
   - web
   - .build

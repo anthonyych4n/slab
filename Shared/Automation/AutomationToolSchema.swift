@@ -75,7 +75,7 @@ extension AutomationTool {
     private static let app = string("Application name or bundle ID. If several visible windows match, use the frontmost one.")
     private static let target: JSONObject = [
         "window_id": windowID, "app": app,
-        "title_contains": string("Case-insensitive window title substring for use with app."),
+        "title_contains": string("Case-insensitive window title substring for use with app.")
     ]
     private static let layout = string("Layout ID from list_layouts, or its unique name.")
     private static let zone = string("Zone ID from list_layouts, or its unique label within this layout.")

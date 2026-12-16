@@ -4,13 +4,13 @@ import ApplicationServices
 final class PermissionsChecker {
 
     private static var pollTimer: Timer?
-    private static var onGranted: (() -> Void)?
+    private static var onGranted: (@MainActor () -> Void)?
 
     /// Call once at launch. If access is already granted, `onGranted` fires
     /// immediately. Otherwise it polls until access is granted, first showing
     /// the system prompt when `prompt` is true. On first launch the welcome
     /// window asks instead, so the two don't appear on top of each other.
-    static func requestIfNeeded(prompt: Bool = true, onGranted: @escaping () -> Void) {
+    @MainActor static func requestIfNeeded(prompt: Bool = true, onGranted: @escaping @MainActor () -> Void) {
         self.onGranted = onGranted
 
         if AXIsProcessTrusted() {
