@@ -17,7 +17,7 @@ export function Download() {
   return (
     <section id="download" aria-labelledby="download-title" className="mx-auto max-w-6xl px-5 py-24 sm:py-32">
       <div className="grid gap-4 lg:grid-cols-[1.05fr_1fr]">
-        <Reveal className="h-full">
+        <Reveal className="h-full min-w-0">
           <div className="relative flex h-full flex-col items-start overflow-hidden rounded-[28px] bg-raised p-8 shadow-card sm:p-10">
             <div
               aria-hidden
@@ -53,7 +53,7 @@ export function Download() {
           </div>
         </Reveal>
 
-        <Reveal className="h-full" delay={0.08}>
+        <Reveal className="h-full min-w-0" delay={0.08}>
           <div className="flex h-full flex-col rounded-[28px] bg-raised p-8 shadow-card sm:p-10">
             <h3 className="text-[22px] font-semibold tracking-[-0.015em]">Build from source</h3>
             <p className="mt-2 text-[15px] leading-relaxed text-muted">

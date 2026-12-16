@@ -181,7 +181,11 @@ export default function SnapDemo() {
     const box = workRef.current.getBoundingClientRect();
     const p = localPoint(e, box);
     const f = winsRef.current[app].frame;
-    e.currentTarget.setPointerCapture(e.pointerId);
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      // Synthetic or already-released pointers can't be captured; dragging still works while over the title bar.
+    }
     drag.current = {
       app,
       pointerId: e.pointerId,
@@ -433,7 +437,7 @@ export default function SnapDemo() {
                 }}
                 onKeyDown={(e) => onWindowKeyDown(app, e)}
                 className="group absolute top-0 left-0 p-[3px] outline-none"
-                style={{ zIndex: 10 + z }}
+                style={{ zIndex: isDragging ? 52 : 10 + z }}
                 initial={false}
                 animate={px(w.frame)}
                 transition={isDragging ? { duration: 0 } : winSpring}
