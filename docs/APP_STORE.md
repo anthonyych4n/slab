@@ -1,10 +1,12 @@
-# Shipping Slab on the Mac App Store
+# Distributing Slab for macOS
 
-This guide takes you from no Apple account to a live Mac App Store listing for Slab. It also covers the direct-download build (Developer ID + notarization) that the GitHub release workflow produces.
+**Use [Developer ID and notarization](#direct-download-developer-id--notarization) for this version.** Slab needs to move other apps’ windows. Apple recommends direct distribution for that capability in [Developer Technical Support’s answer](https://developer.apple.com/forums/thread/854711).
 
-It was researched on **December 16, 2026**. Apple changes these rules often. Each fact links to its source. Where something couldn't be confirmed, the text says so.
+Start with [Apple Developer Program enrollment](https://developer.apple.com/programs/enroll/), then create a [Developer ID Application certificate](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/) and an [App Store Connect team API key](https://developer.apple.com/help/app-store-connect/get-started/app-store-connect-api). [GitHub Actions secrets](https://github.com/anthonyych4n/slab/settings/secrets/actions) keep the signing materials out of the repository.
 
-Material to paste into App Store Connect is in [`docs/app-store/`](app-store/):
+The direct download needs no App Store listing. Keep the following listing drafts for a future sandbox-compatible version.
+
+The [App Store Connect drafts](app-store/) cover the following items.
 
 - [metadata.md](app-store/metadata.md): name, subtitle, description, keywords, categories, URLs, age rating
 - [review-notes.md](app-store/review-notes.md): App Review notes
@@ -17,27 +19,9 @@ Material to paste into App Store Connect is in [`docs/app-store/`](app-store/):
 
 Slab moves other apps' windows through the Accessibility API (`AXUIElement`). Every Mac App Store app must be sandboxed ([Guideline 2.4.5(i)](https://developer.apple.com/app-store/review/guidelines/#2.4.5)). Apple's own App Sandbox documentation lists **"Use of accessibility APIs in assistive apps"** under functionality that is *incompatible* with App Sandbox ([Protecting user data with App Sandbox](https://developer.apple.com/documentation/security/protecting-user-data-with-app-sandbox)).
 
-Apple's Developer Technical Support has said the same thing repeatedly:
+[Apple Developer Technical Support](https://developer.apple.com/forums/thread/780626) says general Accessibility privileges are unavailable in the sandbox under ordinary entitlements. The `Slab App Store` scheme enables the sandbox, excludes the MCP helper and removes the private window-ID lookup. Passing those build checks alone does not demonstrate working snapping.
 
-- April 2025: "It's not possible for a sandboxed app to use the Accessibility privilege", except through temporary exception entitlements ([forum thread 780626](https://developer.apple.com/forums/thread/780626)).
-- May 2024: asked whether `AXUIElementCreateApplication` works in a sandboxed app, DTS answered "No." ([thread 756130](https://developer.apple.com/forums/thread/756130)).
-- November 2026: asked whether a sandboxed app can manage other apps' windows with user consent, DTS said no public API or entitlement allows it and recommended Developer ID distribution instead ([thread 854711](https://developer.apple.com/forums/thread/854711)).
-
-Developers report the same behavior. A sandboxed build never shows the Accessibility prompt and can't be added to the list by hand ([thread 810677](https://developer.apple.com/forums/thread/810677)). Cross-app AX calls fail with `kAXErrorCannotComplete` ([thread 707680](https://developer.apple.com/forums/thread/707680)).
-
-**Precedents don't help.** Magnet ([listing](https://apps.apple.com/app/id441258766), on sale since 2011) and Moom 3 are on the store because they shipped before Apple required sandboxing in 2012. Moom's developer says Moom 4 "cannot be sandboxed, as its use of the Accessibility API makes that impossible" and sells it only directly ([Daring Fireball, Oct 2024](https://daringfireball.net/linked/2024/10/09/moom-4-app-store)). DTS confirms that "some apps shipped on the store before sandboxing was required" ([thread 707680](https://developer.apple.com/forums/thread/707680)). Rectangle, Loop and Amethyst ship outside the store.
-
-**What this means for the `AppStore` configuration.** As designed (sandbox on, only `app-sandbox` and `files.user-selected.read-write` entitlements), the App Store build will most likely run but be unable to move or resize any window. App Review would then reject it under 2.1 (it doesn't work) or 4.2 (no useful function). Do this before you spend money or time on the rest of this guide:
-
-1. Install Xcode (step 2 below; a free Apple Account is enough, no paid membership).
-2. Build and run the `Slab App Store` scheme on your Mac.
-3. Check whether Slab appears in System Settings ▸ Privacy & Security ▸ Accessibility, and whether ⌃⌥← moves a window.
-4. If it doesn't work, you have three options:
-   - **Ship direct download only.** This is what Apple DTS recommends. The release workflow already does it (see [the last section](#direct-download-developer-id--notarization)).
-   - **Redesign the App Store build around a different mechanism.** One developer reports getting a window manager approved in 2026 by moving windows through the Shortcuts app's built-in Move Window and Resize Window actions, triggered from a companion shortcut, instead of AX ([Blake Crosley, July 2026, updated October 2026](https://blakecrosley.com/blog/window-manager-mac-app-store-sandbox)). This is one developer's account, not Apple guidance, and it would be a much smaller feature set than Slab (no drag-to-snap preview, for example). It hasn't been verified for this guide.
-   - **Ask for a temporary exception entitlement.** DTS mentions these as the only exception and warns that App Review takes a dim view of them ([thread 854711](https://developer.apple.com/forums/thread/854711)). Not recommended.
-
-The rest of this guide is still correct for the submission process itself. Follow it if your sandboxed test passes, or if you change the App Store build so it does.
+Before preparing a store submission, run that scheme on a clean Mac account. Check that you can grant access, use ⌃⌥← on a window in another app and fill the empty half with Snap Assist. If that fails, keep distributing the notarized DMG. Revisit the store route only after implementing a supported alternative and revising the listing and review notes to match it.
 
 ---
 
@@ -109,9 +93,7 @@ If you plan to form a company later, enrolling as an individual now is fine. Con
 
 ## 2. Install Xcode and sign in
 
-The current release is **Xcode 27.3**, which needs **macOS Tahoe 26.6 or later** ([Xcode support](https://developer.apple.com/support/xcode/)). If your Mac can't run Tahoe 26.6, Xcode 26.6 runs on Tahoe 26.2 and later.
-
-Upload SDK rules: since April 28, 2026, uploads must be built with Xcode 26 or later. Apple's page lists iOS, iPadOS, tvOS, visionOS and watchOS SDKs and doesn't mention macOS ([Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)). Use the latest Xcode anyway.
+Check [Xcode support](https://developer.apple.com/support/xcode/) for a compatible release and [Apple’s upload requirements](https://developer.apple.com/news/upcoming-requirements/) before archiving.
 
 1. Install Xcode from the Mac App Store, or download it from [developer.apple.com/download](https://developer.apple.com/download/all/).
 2. Open it once and let it install its components.
@@ -131,7 +113,7 @@ Upload SDK rules: since April 28, 2026, uploads must be built with Xcode 26 or l
 
 `project.yml` already sets `CODE_SIGN_STYLE: Automatic`. With automatic signing, Xcode creates the development certificate, the App ID and the provisioning profile for you, and creates distribution certificates when you distribute. For a solo developer this is the right choice.
 
-You only need manual signing for CI. The App Store build isn't in CI here, so stay automatic.
+CI uses ad hoc signing for test builds, including the sandboxed configuration. Only the direct release workflow imports a distribution certificate.
 
 ### Which certificate is for what
 
@@ -140,7 +122,7 @@ You only need manual signing for CI. The App Store build isn't in CI here, so st
 | Apple Development | Running and debugging on your own Mac |
 | Apple Distribution | Signing the app for the Mac App Store and TestFlight |
 | Mac Installer Distribution | Signing the `.pkg` that's uploaded to the Mac App Store |
-| Developer ID Application | Signing the direct-download app (outside the store). Account Holder only; up to 5 ([Developer ID certificates](https://developer.apple.com/help/account/create-certificates/create-developer-id-certificates)) |
+| Developer ID Application | Signing the direct-download app (outside the store). Account Holder only; up to 5 ([Developer ID certificates](https://developer.apple.com/help/account/certificates/create-developer-id-certificates/)) |
 | Developer ID Installer | Signing a `.pkg` installer for direct download. Not needed for a `.dmg` |
 
 Apple's certificate-types help page wasn't reachable when this was written, so the App Store rows above come from Xcode's standard behavior rather than a checked page. Xcode's Distribute App flow creates the right App Store certificates if they're missing.
@@ -356,7 +338,7 @@ An expedited review exists for critical timing issues, such as a crash fix. Don'
 | Private API | 2.5.1 | `APP_STORE` compiles out `_AXUIElementGetWindow` | Check with `strings` |
 | Downloaded or extra code | 2.4.5(iv), 2.5.2 | `APP_STORE` compiles out the MCP helper | OK if the helper isn't bundled |
 | Auto-launch without consent | 2.4.5(iii) | Login item only via a Settings toggle, off by default | OK |
-| Privacy | 5.1.1 | No collection; privacy manifest; `/privacy` page | Needs an in-app link |
+| Privacy | 5.1.1 | No collection; privacy manifest; `/privacy` page | Settings → About → Privacy Policy |
 | Other platforms in metadata | 2.3.10, 2.3.7, 4.1 | Metadata avoids "Windows" | OK with metadata.md |
 | Reviewer can't test | 2.1 | Review notes, demo video, onboarding | OK with review-notes.md |
 | Minimum functionality | 4.2 | Native UI, many features | OK if AX works |
@@ -395,16 +377,13 @@ The App Store build then matches AX windows to `CGWindowID`s by public means (PI
 
 ### Data and privacy (5.1.1, 5.1.2)
 
-Slab collects nothing and makes no network requests, so App Privacy is "Data Not Collected" ([privacy.md](app-store/privacy.md)). Two things still need doing:
-
-- [5.1.1(i)](https://developer.apple.com/app-store/review/guidelines/#5.1.1) says the privacy policy link must be in the App Store Connect metadata **and within the app**. Add a "Privacy Policy" link (to `https://<your-domain>/privacy`) somewhere in the app, e.g. Settings ▸ About or the menu bar popover. This is not in the project yet.
-- [5.1.1(ii)](https://developer.apple.com/app-store/review/guidelines/#5.1.1): permission purpose strings must say clearly why. `NSAccessibilityUsageDescription` ("Slab needs Accessibility access to move and resize windows.") is good. The onboarding window explains it further.
+The experimental App Store build excludes the MCP helper. Review the [App Privacy draft](app-store/privacy.md) against the exact version submitted. Settings → About links to the [privacy policy](https://anthonyych4n.github.io/slab/privacy/). Include the same link in App Store Connect under [guideline 5.1.1](https://developer.apple.com/app-store/review/guidelines/#5.1.1). Onboarding explains why Slab needs Accessibility.
 
 ### Mentioning other platforms (2.3.10, 2.3.7, 4.1)
 
 2.3.10: don't include "names, icons, or imagery of other mobile platforms or alternative app marketplaces" in the app or its metadata. Windows isn't a mobile platform, so the rule doesn't strictly name it. But 2.3.7 bars stuffing metadata with trademarked terms or popular app names, and 4.1(c) bars using another developer's brand without approval. Reviewers apply these loosely.
 
-Recommendation: keep "Windows" and "Windows 11" out of the App Store name, subtitle, keywords, description, What's New and screenshots. Describe the behavior instead: "snap layouts", "drag to an edge", "tile windows". The README and website can keep the "Windows 11-style" pitch; App Review doesn't read them. Ready-made wording is in [metadata.md](app-store/metadata.md).
+Recommendation: keep "Windows" and "Windows 11" out of the App Store name, subtitle, keywords, description, What's New and screenshots. Describe the behavior instead: "snap layouts", "drag to an edge", "tile windows". Ready-made wording is in [metadata.md](app-store/metadata.md).
 
 Also check that nothing **inside** the App Store build says "Windows 11" (onboarding, Settings, tooltips). Search before archiving:
 
@@ -423,15 +402,15 @@ The reviewer must be able to see the app work. For Slab that means granting Acce
 
 ### Minimum functionality (4.2)
 
-"Your app should include features, content, and UI that elevate it beyond a repackaged website" ([4.2](https://developer.apple.com/app-store/review/guidelines/#4.2)). Slab is native, with drag-to-snap, a layout flyout, Snap Assist, a Layout Picker, a custom layout editor and many shortcuts. That clears 4.2 easily, but only if the windowing works in the sandbox. If it doesn't, the app has nothing left to review.
+"Your app should include features, content, and UI that elevate it beyond a repackaged website" ([4.2](https://developer.apple.com/app-store/review/guidelines/#4.2)). Slab is native, with drag-to-snap, a layout flyout, Snap Assist, a Layout Picker, a custom layout editor and many shortcuts. Test all of those features in the sandbox before submitting.
 
 ---
 
 ## Direct download (Developer ID + notarization)
 
-This is the `Release` configuration: not sandboxed, signed with Developer ID, notarized, distributed as `Slab.dmg` on GitHub Releases. It can keep the private API and the MCP helper, since App Review never sees it. It still must be notarized: Developer ID software built after June 1, 2019 needs notarization and the Hardened Runtime (`ENABLE_HARDENED_RUNTIME: true` is already set) ([Notarizing macOS software](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution)).
+Apple’s [notary service](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution) checks Developer ID signatures and scans software automatically. Mac App Store review is a separate process. The `Release` configuration uses the hardened runtime and includes the opt-in MCP helper.
 
-`.github/workflows/release.yml` runs on any pushed `v*` tag: build `Release`, sign with Developer ID, notarize with an App Store Connect API key, staple, build `Slab.dmg`, publish the GitHub Release. The website's download button points at the latest release.
+The [release workflow](../.github/workflows/release.yml) checks out a version tag on the history of `main`, runs lint and tests, signs the app and helper, notarizes the app, and staples the ticket. It then builds and signs a disk image, notarizes and staples that image, and verifies it with Gatekeeper. It publishes the disk image with a SHA-256 checksum and requests a [website rebuild](../.github/workflows/website.yml).
 
 ### One-time setup: Developer ID certificate
 
@@ -454,15 +433,15 @@ Only the **Account Holder** can create Developer ID certificates (you, as a solo
 4. Note the **Key ID** (in the key's row, about 10 characters) and the **Issuer ID** (top of the Team Keys page, a UUID).
 5. Base64-encode the key: `base64 -i AuthKey_<KEYID>.p8 | pbcopy`.
 
-Test it locally first (notarytool ships with the Command Line Tools):
+To test the key locally, replace the example file name and IDs with your own values.
 
 ```bash
-xcrun notarytool history --key AuthKey_<KEYID>.p8 --key-id <KEYID> --issuer <ISSUER_ID>
+xcrun notarytool history --key AuthKey_YOURKEYID.p8 --key-id YOURKEYID --issuer YOURISSUERID
 ```
 
 ### GitHub repository secrets
 
-Repository ▸ **Settings** ▸ **Secrets and variables** ▸ **Actions** ▸ **New repository secret**:
+Use [New repository secret](https://github.com/anthonyych4n/slab/settings/secrets/actions). Keep the certificate, API key, password and their encoded forms out of Git, chat, screenshots, and logs.
 
 | Secret | Value |
 |---|---|
@@ -473,46 +452,29 @@ Repository ▸ **Settings** ▸ **Secrets and variables** ▸ **Actions** ▸ **
 | `NOTARY_ISSUER_ID` | The Issuer ID |
 | `NOTARY_KEY_P8_BASE64` | Base64 of `AuthKey_<KEYID>.p8` |
 
-### What the workflow does (and how to do it by hand)
+### Local rehearsal
 
-```bash
-# 1. Archive and export with Developer ID (ExportOptions: method = developer-id)
-xcodebuild archive -project Slab.xcodeproj -scheme Slab -configuration Release \
-  -destination "generic/platform=macOS" -archivePath build/Slab.xcarchive
-xcodebuild -exportArchive -archivePath build/Slab.xcarchive \
-  -exportOptionsPlist ExportOptions-DeveloperID.plist -exportPath build/export
-
-# 2. Notarize the app (zip it first; you can't staple a zip)
-ditto -c -k --keepParent build/export/Slab.app build/Slab.zip
-xcrun notarytool submit build/Slab.zip \
-  --key AuthKey_<KEYID>.p8 --key-id <KEYID> --issuer <ISSUER_ID> --wait
-
-# 3. Staple the ticket to the app
-xcrun stapler staple build/export/Slab.app
-
-# 4. Build the DMG, sign it, notarize and staple it too
-hdiutil create -volname Slab -srcfolder build/export/Slab.app -ov -format UDZO build/Slab.dmg
-codesign --sign "Developer ID Application: <name> (<TEAMID>)" --timestamp build/Slab.dmg
-xcrun notarytool submit build/Slab.dmg --key AuthKey_<KEYID>.p8 --key-id <KEYID> --issuer <ISSUER_ID> --wait
-xcrun stapler staple build/Slab.dmg
-
-# 5. Check
-spctl --assess --type open --context context:primary-signature -v build/Slab.dmg
-spctl --assess --type execute -v build/export/Slab.app
+```sh
+./scripts/lint.sh
+./scripts/test.sh
+./scripts/run-local.sh --no-open
+./scripts/package-dmg.sh
 ```
 
-The `--wait`, `ditto`, and `stapler staple` usage follow [Customizing the notarization workflow](https://developer.apple.com/documentation/security/customizing-the-notarization-workflow). The `--key`, `--key-id` and `--issuer` flags are from `xcrun notarytool submit --help`.
-
-If notarization fails, get the log:
-
-```bash
-xcrun notarytool log <submission-id> --key AuthKey_<KEYID>.p8 --key-id <KEYID> --issuer <ISSUER_ID>
-```
+The packaging script checks the app signature, icon, privacy manifest, MCP handshake and all eight tools, then verifies the disk image. This produces a local test image. It has no Apple ticket and should stay on the build Mac.
 
 ### Releasing
 
-1. Bump `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `project.yml`, commit.
-2. `git tag v1.0.0 && git push origin v1.0.0`.
-3. Watch the Actions run. When it's done, the GitHub Release has `Slab.dmg` and the website's button serves it.
+After all six secrets are configured, check that the [CI run](https://github.com/anthonyych4n/slab/actions/workflows/ci.yml) for the intended `main` commit passed. Choose an unused version, then tag that commit. For the first release you can use the following commands.
 
-The direct-download build can include its own updater (Sparkle, for example), since 2.4.5(vii) applies only to the App Store build.
+```sh
+git fetch origin main
+git tag v1.0.0 origin/main
+git push origin v1.0.0
+```
+
+The tag determines the marketing version. The workflow run number becomes the build number. The [Release workflow](https://github.com/anthonyych4n/slab/actions/workflows/release.yml) can also run manually against an existing tag. It will not replace an existing public release. If only the site refresh fails, rerun [Website](https://github.com/anthonyych4n/slab/actions/workflows/website.yml) on `main`.
+
+Download `Slab.dmg` and `Slab.dmg.sha256` from [Releases](https://github.com/anthonyych4n/slab/releases) on another Mac. Run `shasum -a 256 -c Slab.dmg.sha256` from their directory. Check the installation, Accessibility prompt, shortcuts, drag snapping, and optional assistant setup. Keep Gatekeeper enabled throughout.
+
+If notarization is rejected, review the submission ID and Apple’s log in the failed step. Fix the underlying issue before retrying. See [Apple’s troubleshooting guide](https://developer.apple.com/documentation/security/resolving-common-notarization-issues).

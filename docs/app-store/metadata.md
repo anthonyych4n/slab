@@ -132,11 +132,11 @@ App Store Connect adds the © symbol. Use the seller name from your developer ac
 
 | Field | Value | Required |
 |---|---|---|
-| Privacy Policy URL | `https://<your-domain>/privacy` | Yes (App Information) |
-| Support URL | `https://<your-domain>/support` | Yes. Must lead to real contact info |
-| Marketing URL | `https://<your-domain>/` | No |
+| Privacy Policy URL | `https://anthonyych4n.github.io/slab/privacy/` | Yes (App Information) |
+| Support URL | `https://anthonyych4n.github.io/slab/support/` | Yes. Must lead to real contact info |
+| Marketing URL | `https://anthonyych4n.github.io/slab/` | No |
 
-Replace `<your-domain>` once the Vercel production domain is decided. Both pages must be live before you submit. The support page needs a working way to reach you (an email address or a contact form; a GitHub Issues link is fine as a second option).
+Verify these URLs before submitting and update them if you switch to a custom domain. The support page currently directs visitors to public GitHub Issues. Add a private contact option before inviting users to send sensitive reports.
 
 Guideline 5.1.1(i) also requires the privacy policy link inside the app.
 

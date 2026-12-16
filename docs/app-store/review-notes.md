@@ -22,7 +22,7 @@ NO ACCOUNT, NO NETWORK
 There is no login, no account, no in-app purchase and no network use. All settings stay on the Mac in UserDefaults. No demo account is needed.
 
 WHY ACCESSIBILITY IS NEEDED
-Moving and resizing another app's windows is only possible through the macOS Accessibility API (AXUIElement). Slab uses it only to read the position and size of windows and to set them when the user snaps a window. It does not read window contents, keystrokes or text. The first-run window explains this and links to System Settings. Without the permission, Slab shows a message asking for it and does nothing else.
+Slab uses the macOS Accessibility API to identify windows by title, app and frame, and to move and resize them. Onboarding explains this and links to System Settings. Settings remain available without the permission.
 
 SETUP (about 30 seconds)
 1. Launch Slab. The "Welcome to Slab" window opens.
@@ -47,8 +47,8 @@ A screen recording of the full flow, including granting Accessibility:
 <DEMO VIDEO URL>
 
 PRIVACY
-Slab collects no data. Privacy policy: https://<your-domain>/privacy
-Support: https://<your-domain>/support
+Slab collects no data. Privacy policy: https://anthonyych4n.github.io/slab/privacy/
+Support: https://anthonyych4n.github.io/slab/support/
 ```
 
 ---
