@@ -104,13 +104,17 @@ test("Escape cancels Snap Assist without moving a second window", async ({ page 
 test("assistant prompts arrange three windows and explain local permissions", async ({ page }) => {
   await page.goto("./#mcp");
   const section = page.locator("#mcp");
-  const prompts = section.getByRole("button");
+  const prompts = section.getByRole("group", { name: "Sample prompts" }).getByRole("button");
   const positions = async () => section.locator("[data-window]").evaluateAll((nodes) =>
     nodes.map((node) => Math.round(parseFloat((node as HTMLElement).style.left))));
   await expect.poll(positions).toEqual([0, 67, 67]);
+  await expect(section.getByText("1 failed · checkout")).toBeVisible();
   await prompts.nth(1).click();
+  await expect(section.getByText("Paused · click")).toBeVisible();
+  await expect(section.getByRole("button", { name: "Copy prompt" })).toBeVisible();
   await expect.poll(positions).toEqual([33, 67, 0]);
   await prompts.nth(2).click();
+  await expect(section.getByText("Order confirmed")).toBeVisible();
   await expect.poll(positions).toEqual([0, 33, 0]);
   await expect(section.getByRole("status")).toContainText("2 + Main");
   await section.locator("summary").click();
