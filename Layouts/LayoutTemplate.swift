@@ -66,19 +66,27 @@ extension LayoutTemplate {
     /// half a gap between neighbouring zones). Pass `gap: 0` for the raw zone.
     func appKitFrame(for zone: LayoutZone, on screen: NSScreen,
                      gap: CGFloat = Defaults.windowGap) -> CGRect {
-        WindowGeometry.frame(unitRect: zone.unitRect, in: screen.visibleFrame, gap: gap)
+        appKitFrame(for: zone, in: screen.visibleFrame, gap: gap)
     }
 
     /// Compute the Quartz-coordinate frame (top-left origin) suitable for AX
     /// operations, with the window gap applied.
     func quartzFrame(for zone: LayoutZone, on screen: NSScreen,
                      gap: CGFloat = Defaults.windowGap) -> CGRect {
-        ScreenManager.toQuartz(appKitFrame(for: zone, on: screen, gap: gap))
+        quartzFrame(for: zone, in: screen.visibleFrame, primaryScreenHeight: ScreenManager.primaryScreenHeight, gap: gap)
+    }
+
+    func appKitFrame(for zone: LayoutZone, in visibleFrame: CGRect, gap: CGFloat) -> CGRect {
+        WindowGeometry.frame(unitRect: zone.unitRect, in: visibleFrame, gap: gap)
+    }
+
+    func quartzFrame(for zone: LayoutZone, in visibleFrame: CGRect, primaryScreenHeight: CGFloat, gap: CGFloat) -> CGRect {
+        ScreenManager.toQuartz(appKitFrame(for: zone, in: visibleFrame, gap: gap), primaryHeight: primaryScreenHeight)
     }
 }
 
 /// Type-erased wrapper so mixed layout arrays can be used in SwiftUI
-struct AnyLayoutTemplate: Identifiable {
+struct AnyLayoutTemplate: LayoutTemplate {
     let id: String
     let name: String
     let icon: String
@@ -89,18 +97,5 @@ struct AnyLayoutTemplate: Identifiable {
         name  = layout.name
         icon  = layout.icon
         zones = layout.zones
-    }
-
-    /// AppKit frame of a zone, gap applied. See `LayoutTemplate.appKitFrame`.
-    func appKitFrame(for zone: LayoutZone, on screen: NSScreen,
-                     gap: CGFloat = Defaults.windowGap) -> CGRect {
-        WindowGeometry.frame(unitRect: zone.unitRect, in: screen.visibleFrame, gap: gap)
-    }
-
-    /// Quartz frame of a zone, gap applied. Every layout-based snap goes
-    /// through here (flyout, Layout Picker, Snap Assist, menu bar quick-snap).
-    func quartzFrame(for zone: LayoutZone, on screen: NSScreen,
-                     gap: CGFloat = Defaults.windowGap) -> CGRect {
-        ScreenManager.toQuartz(appKitFrame(for: zone, on: screen, gap: gap))
     }
 }

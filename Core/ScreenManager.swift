@@ -23,33 +23,28 @@ enum ScreenManager {
 
     /// Convert a point between Quartz (Y-down) and AppKit (Y-up) global
     /// coordinates. The flip is its own inverse.
-    static func toQuartz(_ appKitPoint: CGPoint) -> CGPoint {
-        CGPoint(x: appKitPoint.x, y: primaryScreenHeight - appKitPoint.y)
+    static func toQuartz(_ appKitPoint: CGPoint, primaryHeight: CGFloat = primaryScreenHeight) -> CGPoint {
+        CGPoint(x: appKitPoint.x, y: primaryHeight - appKitPoint.y)
     }
 
-    static func toAppKit(_ quartzPoint: CGPoint) -> CGPoint {
-        CGPoint(x: quartzPoint.x, y: primaryScreenHeight - quartzPoint.y)
+    static func toAppKit(_ quartzPoint: CGPoint, primaryHeight: CGFloat = primaryScreenHeight) -> CGPoint {
+        toQuartz(quartzPoint, primaryHeight: primaryHeight)
     }
 
     /// Convert an NSScreen.visibleFrame rect (AppKit: bottom-left origin, Y up)
     /// to Quartz/AX coordinates (top-left of main screen, Y down).
-    static func toQuartz(_ appKitRect: CGRect) -> CGRect {
+    static func toQuartz(_ appKitRect: CGRect, primaryHeight: CGFloat = primaryScreenHeight) -> CGRect {
         CGRect(
             x: appKitRect.minX,
-            y: primaryScreenHeight - appKitRect.minY - appKitRect.height,
+            y: primaryHeight - appKitRect.maxY,
             width: appKitRect.width,
             height: appKitRect.height
         )
     }
 
     /// Convert a Quartz rect to AppKit screen coordinates.
-    static func toAppKit(_ quartzRect: CGRect) -> CGRect {
-        CGRect(
-            x: quartzRect.minX,
-            y: primaryScreenHeight - quartzRect.minY - quartzRect.height,
-            width: quartzRect.width,
-            height: quartzRect.height
-        )
+    static func toAppKit(_ quartzRect: CGRect, primaryHeight: CGFloat = primaryScreenHeight) -> CGRect {
+        toQuartz(quartzRect, primaryHeight: primaryHeight)
     }
 
     /// Compute the Quartz-coordinate target frame for a snap zone on a given
