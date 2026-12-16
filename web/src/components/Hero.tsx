@@ -1,4 +1,4 @@
-import { DOWNLOAD_URL, GITHUB_URL, MIN_MACOS } from "@/lib/site";
+import { APP_STORE_URL, DOWNLOAD_URL, GITHUB_URL, MIN_MACOS } from "@/lib/site";
 import { ButtonLink } from "./Button";
 import { HeroDesktop } from "./HeroDesktop";
 import { DownloadIcon, GitHubIcon } from "./icons";
@@ -37,6 +37,11 @@ export function Hero() {
               </ButtonLink>
               <span className="text-[13px] text-subtle">{MIN_MACOS}</span>
             </div>
+            {APP_STORE_URL && (
+              <ButtonLink href={APP_STORE_URL} variant="secondary" className="px-5">
+                Mac App Store
+              </ButtonLink>
+            )}
             <ButtonLink href={GITHUB_URL} variant="secondary" className="pr-5.5 pl-4.5">
               <GitHubIcon className="size-[18px]" />
               View on GitHub

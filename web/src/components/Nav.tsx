@@ -1,29 +1,31 @@
+import Link from "next/link";
 import { DOWNLOAD_URL, GITHUB_URL } from "@/lib/site";
 import { ButtonLink } from "./Button";
 import { GitHubIcon } from "./icons";
 import { SlabMark } from "./SlabMark";
 
 const LINKS = [
-  { href: "#features", label: "Features" },
-  { href: "#try-it", label: "Try it" },
-  { href: "#shortcuts", label: "Shortcuts" },
-  { href: "#download", label: "Download" },
+  { href: "/#features", label: "Features" },
+  { href: "/#try-it", label: "Try it" },
+  { href: "/#shortcuts", label: "Shortcuts" },
+  { href: "/#download", label: "Download" },
+  { href: "/support", label: "Support" },
 ];
 
 export function Nav() {
   return (
     <header className="sticky top-0 z-50 border-b border-hairline bg-bg/72 backdrop-blur-xl backdrop-saturate-180">
       <nav aria-label="Main" className="mx-auto flex h-14 max-w-6xl items-center gap-6 px-5">
-        <a href="#top" className="-m-1 flex items-center gap-2.5 rounded-[10px] p-1 text-[17px] font-semibold tracking-[-0.01em]">
+        <Link href="/" className="-m-1 flex items-center gap-2.5 rounded-[10px] p-1 text-[17px] font-semibold tracking-[-0.01em]">
           <SlabMark size={26} />
           Slab
-        </a>
+        </Link>
         <ul className="hidden items-center gap-1 text-[14px] text-muted md:flex">
           {LINKS.map((l) => (
             <li key={l.href}>
-              <a href={l.href} className="rounded-[8px] px-2.5 py-1.5 transition-colors duration-150 ease-out hover:bg-fill hover:text-fg">
+              <Link href={l.href} className="rounded-[8px] px-2.5 py-1.5 transition-colors duration-150 ease-out hover:bg-fill hover:text-fg">
                 {l.label}
-              </a>
+              </Link>
             </li>
           ))}
         </ul>
